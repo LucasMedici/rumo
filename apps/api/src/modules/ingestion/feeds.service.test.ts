@@ -63,14 +63,26 @@ function setup() {
       findFirst: vi.fn(async () => null),
     },
   }
-  const runner = { execute: vi.fn(async () => ({}) as never) }
+  const calls: string[] = []
+  const runner = {
+    execute: vi.fn(async () => {
+      calls.push('execute')
+      return {} as never
+    }),
+  }
+  const retention = {
+    purgeQuietly: vi.fn(async () => {
+      calls.push('purge')
+    }),
+  }
   const service = new FeedsService({
     prisma: prisma as unknown as Prisma,
     registry: createSourceRegistry([remotive]),
     runner,
+    retention,
     now: () => NOW,
   })
-  return { service, prisma, runner }
+  return { service, prisma, runner, retention, calls }
 }
 
 let ctx: ReturnType<typeof setup>
@@ -132,6 +144,13 @@ describe('FeedsService', () => {
         run.id,
         expect.objectContaining({ id: FEED_ID }),
       )
+    })
+
+    it('cleans old data (retention policy) before fetching new jobs', async () => {
+      await ctx.service.startRun(USER_ID, FEED_ID)
+      await vi.waitFor(() => expect(ctx.runner.execute).toHaveBeenCalled())
+
+      expect(ctx.calls).toEqual(['purge', 'execute'])
     })
 
     it('respects the source interval (Remotive: ~4 runs a day)', async () => {

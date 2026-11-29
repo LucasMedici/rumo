@@ -19,6 +19,14 @@ const envSchema = z.object({
   TRUST_PROXY: z.stringbool().default(false),
   /** Optional GitHub token (no scopes needed) to raise the API limit from 60 to 5,000 req/hour. */
   GITHUB_TOKEN: z.string().trim().min(1).optional(),
+  /** Retention (days): postings published longer ago are not ingested. */
+  RETENTION_MAX_POSTING_AGE_DAYS: z.coerce.number().int().positive().default(30),
+  /** Jobs without interaction that no source listed for this long are removed. */
+  RETENTION_UNSEEN_DAYS: z.coerce.number().int().positive().default(30),
+  /** Jobs without interaction found longer ago than this are removed. */
+  RETENTION_MAX_AGE_DAYS: z.coerce.number().int().positive().default(60),
+  /** Database size limit of the provider's plan (Supabase Free: 500 MB). */
+  DATABASE_SIZE_LIMIT_MB: z.coerce.number().int().positive().default(500),
 })
 
 export type Env = z.infer<typeof envSchema>

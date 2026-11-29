@@ -35,7 +35,7 @@ const run: IngestionRun = {
   status: 'running',
   startedAt: '2026-11-27T12:00:00.000Z',
   finishedAt: null,
-  stats: { fetched: 0, created: 0, updated: 0, unchanged: 0, failed: 0 },
+  stats: { fetched: 0, created: 0, updated: 0, unchanged: 0, failed: 0, skipped: 0 },
   error: null,
 }
 

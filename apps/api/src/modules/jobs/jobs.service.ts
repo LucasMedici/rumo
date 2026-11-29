@@ -6,9 +6,11 @@ import {
   salaryStateSchema,
   type UpdateJobInput,
 } from '@rumo/contracts'
+import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors.js'
 import { cleanCompanyDisplayName, normalizeCompanyName } from './domain/company-name.js'
+import type { RetentionCutoffs } from './domain/retention.js'
 import type { SourceJob } from './domain/source-job.js'
 import {
   accessibleBy,
@@ -237,6 +239,38 @@ export class JobsService {
     return listing.jobId
   }
 
+  /** Jobs without interaction that the retention policy removes. */
+  async countDisposable(cutoffs: RetentionCutoffs): Promise<number> {
+    return this.prisma.job.count({ where: disposable(cutoffs) })
+  }
+
+  /**
+   * Removes jobs nobody interacted with (not in any user's list) that are closed (no source
+   * listed them for a while), too old, or published too long ago — plus companies left without
+   * jobs. Returns the removed listings so the caller can drop their raw payloads.
+   */
+  async deleteDisposable(cutoffs: RetentionCutoffs): Promise<{
+    jobs: number
+    companies: number
+    listings: { sourceKey: string; externalId: string }[]
+  }> {
+    const candidates = await this.prisma.job.findMany({
+      where: disposable(cutoffs),
+      select: { id: true, listings: { select: { sourceKey: true, externalId: true } } },
+    })
+    let jobs = 0
+    for (const chunk of chunks(candidates, 500)) {
+      // Re-checks the rule: a job saved in the meantime is kept.
+      const result = await this.prisma.job.deleteMany({
+        where: { id: { in: chunk.map((job) => job.id) }, ...disposable(cutoffs) },
+      })
+      jobs += result.count
+    }
+    const companies =
+      jobs > 0 ? (await this.prisma.company.deleteMany({ where: { jobs: { none: {} } } })).count : 0
+    return { jobs, companies, listings: candidates.flatMap((job) => job.listings) }
+  }
+
   private async findAccessible(userId: string, jobId: string) {
     const job = await this.prisma.job.findFirst({
       where: { id: jobId, ...accessibleBy(userId) },
@@ -245,6 +279,26 @@ export class JobsService {
     if (!job) throw new NotFoundError('Job')
     return job
   }
+}
+
+/** Not in anyone's list, and closed, too old or published too long ago. */
+function disposable(cutoffs: RetentionCutoffs): PrismaTypes.JobWhereInput {
+  return {
+    users: { none: {} },
+    OR: [
+      { lastSeenAt: { lt: cutoffs.unseenBefore } },
+      { firstSeenAt: { lt: cutoffs.foundBefore } },
+      { postedAt: { lt: cutoffs.postedBefore } },
+    ],
+  }
+}
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const result: T[][] = []
+  for (let index = 0; index < items.length; index += size) {
+    result.push(items.slice(index, index + size))
+  }
+  return result
 }
 
 async function upsertCompany(tx: Tx, rawName: string): Promise<string> {

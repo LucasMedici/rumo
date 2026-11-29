@@ -79,7 +79,7 @@ flowchart LR
 |---|---|
 | Frontend | Next.js, React, TypeScript, TanStack Query, Tailwind CSS |
 | Backend | Node.js, Fastify, TypeScript, Zod |
-| Data | PostgreSQL (Supabase), Prisma, pg-boss |
+| Data | PostgreSQL (Supabase), Prisma |
 | Auth | Supabase Auth — email and password, GitHub and Google |
 | Quality | Vitest, Biome, GitHub Actions |
 
@@ -89,7 +89,7 @@ A **modular monolith** in a pnpm monorepo, decoupled from the infrastructure pro
 rumo/
 ├── apps/
 │   ├── web/          # Next.js
-│   └── api/          # Fastify (API + worker)
+│   └── api/          # Fastify
 └── packages/
     ├── contracts/    # shared Zod schemas
     └── config/       # shared base config
@@ -103,7 +103,7 @@ rumo/
 - [x] Authentication (email and password, GitHub, Google) with API hardening
 - [x] Job model, manual import, job list and detail
 - [x] First job sources (Remotive, Brazilian GitHub job boards), saved searches and the Discover screen
-- [ ] Scheduled ingestion, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
+- [ ] One-click search across sources, storage control and retention, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
 - [ ] Search and filters
 - [ ] Cross-source deduplication
 - [ ] Favorites and application tracking

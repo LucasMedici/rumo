@@ -6,10 +6,12 @@ import { createPrisma, type Prisma } from './infra/prisma.js'
 import { UsersService } from './modules/identity/users.service.js'
 import { FeedsService } from './modules/ingestion/feeds.service.js'
 import { IngestionRunner } from './modules/ingestion/ingestion-runner.js'
+import { RetentionService } from './modules/ingestion/retention.service.js'
 import { createGithubIssuesAdapter } from './modules/job-sources/adapters/github-issues/github-issues.adapter.js'
 import { remotiveAdapter } from './modules/job-sources/adapters/remotive/remotive.adapter.js'
 import { createSourceRegistry } from './modules/job-sources/core/registry.js'
 import { JobsService } from './modules/jobs/jobs.service.js'
+import { StorageService } from './modules/storage/storage.service.js'
 
 export type Container = {
   env: Env
@@ -19,6 +21,7 @@ export type Container = {
   jobsService: JobsService
   feedsService: FeedsService
   ingestionRunner: IngestionRunner
+  storageService: StorageService
   dispose(): Promise<void>
 }
 
@@ -33,11 +36,18 @@ export function createContainer(env: Env): Container {
     remotiveAdapter,
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
+  const retentionPolicy = {
+    maxPostingAgeDays: env.RETENTION_MAX_POSTING_AGE_DAYS,
+    unseenDays: env.RETENTION_UNSEEN_DAYS,
+    maxAgeDays: env.RETENTION_MAX_AGE_DAYS,
+  }
+  const retention = new RetentionService({ prisma, jobs: jobsService, policy: retentionPolicy })
   const ingestionRunner = new IngestionRunner({
     prisma,
     registry,
     http: createHttpClient(),
     jobs: jobsService,
+    retention: retentionPolicy,
   })
 
   return {
@@ -46,8 +56,13 @@ export function createContainer(env: Env): Container {
     tokenVerifier: SupabaseTokenVerifier.forProject(env.SUPABASE_URL),
     usersService: new UsersService(prisma),
     jobsService,
-    feedsService: new FeedsService({ prisma, registry, runner: ingestionRunner }),
+    feedsService: new FeedsService({ prisma, registry, runner: ingestionRunner, retention }),
     ingestionRunner,
+    storageService: new StorageService({
+      prisma,
+      retention,
+      limitBytes: env.DATABASE_SIZE_LIMIT_MB * 1024 * 1024,
+    }),
     async dispose() {
       await prisma.$disconnect()
     },

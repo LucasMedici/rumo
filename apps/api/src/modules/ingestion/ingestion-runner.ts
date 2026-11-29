@@ -1,15 +1,20 @@
 import { createHash } from 'node:crypto'
-import type { IngestionStats } from '@rumo/contracts'
+import type { IngestionStats, RetentionPolicy } from '@rumo/contracts'
 import type { HttpClient } from '../../infra/http/http-client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import type { JobSourceAdapter, RawPosting } from '../job-sources/core/adapter.js'
 import type { SourceRegistry } from '../job-sources/core/registry.js'
+import {
+  isTooOldToIngest,
+  type RetentionCutoffs,
+  retentionCutoffs,
+} from '../jobs/domain/retention.js'
 import { sourceJobSchema } from '../jobs/domain/source-job.js'
 import type { JobsService } from '../jobs/jobs.service.js'
 
 type Logger = Pick<Console, 'info' | 'warn' | 'error'>
 type FeedToRun = { id: string; sourceKey: string; config: unknown }
-type Outcome = 'created' | 'updated' | 'unchanged'
+type Outcome = 'created' | 'updated' | 'unchanged' | 'skipped'
 
 /** How many item errors are kept in the run's `error` summary. */
 const MAX_ERRORS_IN_SUMMARY = 5
@@ -20,6 +25,7 @@ export const emptyStats = (): IngestionStats => ({
   updated: 0,
   unchanged: 0,
   failed: 0,
+  skipped: 0,
 })
 
 /**
@@ -34,6 +40,8 @@ export class IngestionRunner {
       registry: SourceRegistry
       http: HttpClient
       jobs: Pick<JobsService, 'upsertFromSource' | 'touchFromSource'>
+      /** Without it, postings of any age are ingested. */
+      retention?: RetentionPolicy
       logger?: Logger
     },
   ) {}
@@ -48,6 +56,7 @@ export class IngestionRunner {
     const stats = emptyStats()
     const itemErrors: string[] = []
     let fatal: string | null = null
+    const cutoffs = this.deps.retention ? retentionCutoffs(this.deps.retention, new Date()) : null
 
     try {
       const adapter = registry.get(feed.sourceKey)
@@ -56,7 +65,7 @@ export class IngestionRunner {
       for await (const posting of adapter.fetch(config, { http })) {
         stats.fetched++
         try {
-          stats[await this.ingestPosting(feed.id, adapter, posting)]++
+          stats[await this.ingestPosting(feed.id, adapter, posting, cutoffs)]++
         } catch (error) {
           stats.failed++
           if (itemErrors.length < MAX_ERRORS_IN_SUMMARY) {
@@ -102,6 +111,7 @@ export class IngestionRunner {
     feedId: string,
     adapter: JobSourceAdapter,
     posting: RawPosting,
+    cutoffs: RetentionCutoffs | null,
   ): Promise<Outcome> {
     const { prisma, jobs } = this.deps
     if (!posting.externalId) throw new Error('posting without an id')
@@ -111,27 +121,41 @@ export class IngestionRunner {
     }
     const payloadHash = hashPayload(adapter.normalizationVersion, posting.payload)
     const previous = await prisma.rawJobPosting.findUnique({ where, select: { payloadHash: true } })
-    await prisma.rawJobPosting.upsert({
-      where,
-      create: {
-        sourceKey: adapter.key,
-        externalId: posting.externalId,
-        payload: posting.payload as object,
-        payloadHash,
-      },
-      update: { payload: posting.payload as object, payloadHash, lastFetchedAt: new Date() },
-    })
 
     let jobId: string | null = null
     let outcome: Outcome = 'unchanged'
+    let knownMissing = false
 
-    // Same payload as last time: just mark the job as still published.
+    // Same payload as last time: just mark the job (and the payload) as still published.
     if (previous?.payloadHash === payloadHash) {
       jobId = await jobs.touchFromSource(adapter.key, posting.externalId)
+      if (jobId) {
+        await prisma.rawJobPosting.update({ where, data: { lastFetchedAt: new Date() } })
+      } else {
+        knownMissing = true
+      }
     }
 
     if (!jobId) {
       const normalized = sourceJobSchema.parse(adapter.normalize(posting))
+
+      // Published too long ago: not worth storing, unless the job is already here (e.g. saved).
+      if (cutoffs && isTooOldToIngest(normalized.postedAt, cutoffs)) {
+        const exists =
+          !knownMissing && (await jobs.touchFromSource(adapter.key, posting.externalId)) !== null
+        if (!exists) return 'skipped'
+      }
+
+      await prisma.rawJobPosting.upsert({
+        where,
+        create: {
+          sourceKey: adapter.key,
+          externalId: posting.externalId,
+          payload: posting.payload as object,
+          payloadHash,
+        },
+        update: { payload: posting.payload as object, payloadHash, lastFetchedAt: new Date() },
+      })
       const result = await jobs.upsertFromSource(adapter.key, posting.externalId, normalized)
       jobId = result.jobId
       outcome = result.outcome

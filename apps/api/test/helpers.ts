@@ -7,8 +7,10 @@ import type { Prisma } from '../src/infra/prisma.js'
 import { UsersService } from '../src/modules/identity/users.service.js'
 import { FeedsService } from '../src/modules/ingestion/feeds.service.js'
 import { IngestionRunner } from '../src/modules/ingestion/ingestion-runner.js'
+import { RetentionService } from '../src/modules/ingestion/retention.service.js'
 import { createSourceRegistry } from '../src/modules/job-sources/core/registry.js'
 import { JobsService } from '../src/modules/jobs/jobs.service.js'
+import { StorageService } from '../src/modules/storage/storage.service.js'
 
 export const testEnv: Env = {
   NODE_ENV: 'test',
@@ -21,6 +23,10 @@ export const testEnv: Env = {
   RATE_LIMIT_MAX: 1000,
   TRUST_PROXY: false,
   GITHUB_TOKEN: undefined,
+  RETENTION_MAX_POSTING_AGE_DAYS: 30,
+  RETENTION_UNSEEN_DAYS: 30,
+  RETENTION_MAX_AGE_DAYS: 60,
+  DATABASE_SIZE_LIMIT_MB: 500,
 }
 
 /** Verifier that rejects every token unless a test provides one. */
@@ -37,6 +43,7 @@ type TestOverrides = {
   jobsService?: JobsService
   usersService?: UsersService
   feedsService?: FeedsService
+  storageService?: StorageService
 }
 
 /** Builds the app with fakes, for HTTP tests that must not touch the database or the network. */
@@ -47,6 +54,7 @@ export function buildTestApp({
   jobsService,
   usersService,
   feedsService,
+  storageService,
 }: TestOverrides = {}) {
   const fakePrisma = prisma as Prisma
   const jobs = jobsService ?? new JobsService(fakePrisma)
@@ -65,6 +73,17 @@ export function buildTestApp({
     jobsService: jobs,
     feedsService: feedsService ?? new FeedsService({ prisma: fakePrisma, registry, runner }),
     ingestionRunner: runner,
+    storageService:
+      storageService ??
+      new StorageService({
+        prisma: fakePrisma,
+        retention: new RetentionService({
+          prisma: fakePrisma,
+          jobs,
+          policy: { maxPostingAgeDays: 30, unseenDays: 30, maxAgeDays: 60 },
+        }),
+        limitBytes: 500 * 1024 * 1024,
+      }),
     dispose: async () => {},
   }
   return buildApp(container)

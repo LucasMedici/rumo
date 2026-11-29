@@ -99,6 +99,8 @@ export const ingestionStatsSchema = z.object({
   updated: z.number().int().nonnegative(),
   unchanged: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
+  /** Postings ignored because they were published too long ago (retention policy). */
+  skipped: z.number().int().nonnegative().default(0),
 })
 export type IngestionStats = z.infer<typeof ingestionStatsSchema>
 

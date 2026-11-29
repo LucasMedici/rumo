@@ -79,7 +79,7 @@ flowchart LR
 |---|---|
 | Frontend | Next.js, React, TypeScript, TanStack Query, Tailwind CSS |
 | Backend | Node.js, Fastify, TypeScript, Zod |
-| Dados | PostgreSQL (Supabase), Prisma, pg-boss |
+| Dados | PostgreSQL (Supabase), Prisma |
 | Autenticação | Supabase Auth — e-mail e senha, GitHub e Google |
 | Qualidade | Vitest, Biome, GitHub Actions |
 
@@ -89,7 +89,7 @@ Arquitetura de **monólito modular** em monorepo (pnpm workspaces), desacoplada 
 rumo/
 ├── apps/
 │   ├── web/          # Next.js
-│   └── api/          # Fastify (API + worker)
+│   └── api/          # Fastify
 └── packages/
     ├── contracts/    # schemas Zod compartilhados
     └── config/       # configurações base
@@ -103,7 +103,7 @@ rumo/
 - [x] Autenticação (e-mail e senha, GitHub, Google) e proteções na API
 - [x] Modelo de vagas, import manual, listagem e detalhe
 - [x] Primeiras fontes de vagas (Remotive, vagas da comunidade no GitHub), buscas salvas e a tela Descobrir
-- [ ] Ingestão agendada, Himalayas e ATS das empresas (Greenhouse, Lever, Ashby)
+- [ ] Busca em várias fontes com um clique, controle de armazenamento e retenção, Himalayas e ATS das empresas (Greenhouse, Lever, Ashby)
 - [ ] Busca e filtros
 - [ ] Deduplicação entre fontes
 - [ ] Favoritos e acompanhamento de candidaturas

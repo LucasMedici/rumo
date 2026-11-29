@@ -46,15 +46,21 @@ function fakeAdapter(postings: RawPosting[], options: { fetchError?: Error } = {
       yield* postings
     },
     normalize: vi.fn((posting: RawPosting) => {
-      const payload = posting.payload as { title?: string; broken?: boolean }
+      const payload = posting.payload as { title?: string; broken?: boolean; postedAt?: string }
       if (payload.broken) throw new Error('unusable payload')
-      return normalized(payload.title ?? 'Untitled')
+      return normalized(payload.title ?? 'Untitled', {
+        postedAt: payload.postedAt ? new Date(payload.postedAt) : null,
+      })
     }),
   }
   return adapter
 }
 
-function setup(adapter: JobSourceAdapter, previousHashes: Record<string, string> = {}) {
+function setup(
+  adapter: JobSourceAdapter,
+  previousHashes: Record<string, string> = {},
+  options: { retention?: boolean } = {},
+) {
   const prisma = {
     rawJobPosting: {
       findUnique: vi.fn(
@@ -64,6 +70,7 @@ function setup(adapter: JobSourceAdapter, previousHashes: Record<string, string>
         },
       ),
       upsert: vi.fn(async (_args: unknown) => ({})),
+      update: vi.fn(async (_args: unknown) => ({})),
     },
     feedJob: { upsert: vi.fn(async (_args: unknown) => ({})) },
     ingestionRun: {
@@ -85,6 +92,9 @@ function setup(adapter: JobSourceAdapter, previousHashes: Record<string, string>
     registry: createSourceRegistry([adapter as JobSourceAdapter]),
     http,
     jobs,
+    ...(options.retention && {
+      retention: { maxPostingAgeDays: 30, unseenDays: 30, maxAgeDays: 60 },
+    }),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   })
   const finishedRun = () =>
@@ -111,7 +121,14 @@ describe('IngestionRunner.execute', () => {
 
     const stats = await runner.execute(RUN_ID, FEED)
 
-    expect(stats).toEqual({ fetched: 2, created: 2, updated: 0, unchanged: 0, failed: 0 })
+    expect(stats).toEqual({
+      fetched: 2,
+      created: 2,
+      updated: 0,
+      unchanged: 0,
+      failed: 0,
+      skipped: 0,
+    })
     expect(prisma.rawJobPosting.upsert).toHaveBeenCalledTimes(2)
     expect(jobs.upsertFromSource).toHaveBeenCalledWith(
       'fake',
@@ -207,6 +224,43 @@ describe('IngestionRunner.execute', () => {
     await runner.execute(RUN_ID, { ...FEED, config: { unexpected: true } })
 
     expect(finishedRun().data.status).toBe('failed')
+  })
+})
+
+describe('retention: postings published too long ago', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+
+  it('skips new postings older than the limit without storing anything', async () => {
+    const adapter = fakeAdapter([
+      posting('old', { title: 'Old Backend Job', postedAt: daysAgo(45) }),
+      posting('new', { title: 'Fresh Backend Job', postedAt: daysAgo(3) }),
+      posting('undated', { title: 'Undated Backend Job' }),
+    ])
+    const { runner, prisma, jobs } = setup(adapter, {}, { retention: true })
+    jobs.touchFromSource.mockResolvedValue(null) // the old posting is not in the database
+
+    const stats = await runner.execute(RUN_ID, FEED)
+
+    expect(stats).toMatchObject({ fetched: 3, created: 2, skipped: 1, failed: 0 })
+    expect(prisma.rawJobPosting.upsert).toHaveBeenCalledTimes(2)
+    expect(jobs.upsertFromSource).not.toHaveBeenCalledWith('fake', 'old', expect.anything())
+  })
+
+  it('keeps updating an old posting that is already stored (e.g. saved by the user)', async () => {
+    const adapter = fakeAdapter([posting('old', { title: 'Saved Job', postedAt: daysAgo(45) })])
+    const { runner, jobs } = setup(adapter, {}, { retention: true })
+
+    const stats = await runner.execute(RUN_ID, FEED)
+
+    expect(stats).toMatchObject({ skipped: 0, created: 1 })
+    expect(jobs.upsertFromSource).toHaveBeenCalledWith('fake', 'old', expect.anything())
+  })
+
+  it('ingests postings of any age without a retention policy', async () => {
+    const adapter = fakeAdapter([posting('old', { title: 'Old Job', postedAt: daysAgo(400) })])
+    const { runner } = setup(adapter)
+
+    expect(await runner.execute(RUN_ID, FEED)).toMatchObject({ created: 1, skipped: 0 })
   })
 })
 

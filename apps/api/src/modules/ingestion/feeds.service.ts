@@ -11,6 +11,7 @@ import { AppError, ConflictError, NotFoundError, ValidationError } from '../../s
 import type { SourceRegistry } from '../job-sources/core/registry.js'
 import { isUniqueViolation } from '../jobs/jobs.service.js'
 import { emptyStats, type IngestionRunner } from './ingestion-runner.js'
+import type { RetentionService } from './retention.service.js'
 
 const feedInclude = {
   source: { select: { name: true } },
@@ -37,6 +38,8 @@ export class FeedsService {
       prisma: Prisma
       registry: SourceRegistry
       runner: Pick<IngestionRunner, 'execute'>
+      /** Cleans old data before each run (the only moment the database grows). */
+      retention?: Pick<RetentionService, 'purgeQuietly'>
       now?: () => Date
     },
   ) {}
@@ -98,7 +101,7 @@ export class FeedsService {
    * Guards: feed enabled, source interval respected, one running run per feed (DB-enforced).
    */
   async startRun(userId: string, feedId: string): Promise<IngestionRun> {
-    const { prisma, registry, runner } = this.deps
+    const { prisma, registry } = this.deps
     const feed = await this.findOwned(userId, feedId)
     if (!feed.enabled) throw new ConflictError('This search is paused. Enable it to run.')
 
@@ -116,8 +119,13 @@ export class FeedsService {
     // Recorded at start: failed or repeated clicks still respect the source's limits.
     await prisma.sourceFeed.update({ where: { id: feedId }, data: { lastRunAt: this.now() } })
 
-    void runner.execute(run.id, feed) // background; the run records its own outcome
+    void this.runInBackground(run.id, feed) // the run records its own outcome
     return toRun(run)
+  }
+
+  private async runInBackground(runId: string, feed: FeedRow): Promise<void> {
+    await this.deps.retention?.purgeQuietly() // never throws
+    await this.deps.runner.execute(runId, feed) // never throws
   }
 
   async listRuns(userId: string, feedId: string): Promise<IngestionRun[]> {

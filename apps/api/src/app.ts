@@ -10,6 +10,7 @@ import { healthRoutes } from './modules/health/health.routes.js'
 import { identityRoutes } from './modules/identity/identity.routes.js'
 import { feedsRoutes } from './modules/ingestion/feeds.routes.js'
 import { jobsRoutes } from './modules/jobs/jobs.routes.js'
+import { storageRoutes } from './modules/storage/storage.routes.js'
 import { createRequireAuth } from './shared/auth.js'
 import { errorHandler } from './shared/error-handler.js'
 import { registerSecurity } from './shared/security.js'
@@ -62,6 +63,8 @@ export function buildApp(container: Container) {
       requireAuth,
     }),
   )
+
+  app.register(storageRoutes({ storageService: container.storageService, requireAuth }))
 
   app.addHook('onClose', () => container.dispose())
 

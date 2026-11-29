@@ -105,6 +105,14 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   `createMany`/transações por lote) quando as buscas passarem de algumas dezenas de vagas.
 - [ ] **Testes de segurança do banco no CI** (hoje rodam só localmente): usar um banco de CI
   ou um segredo de leitura no GitHub Actions.
+- [ ] **Painel de armazenamento só para o administrador** (decidido em 2026-11-29). Na etapa 4 entra um
+  medidor do tamanho do banco (menu + página "Armazenamento") visível a qualquer usuário logado, porque
+  só o dono usa o Rumo. Antes de abrir para outras pessoas: restringir ao administrador (papel no
+  `users` ou lista de IDs no env) e, para os usuários, mostrar no máximo a contagem das próprias vagas.
+- [ ] **Busca automática agendada (pg-boss)** — saiu da etapa 4 em 2026-11-29: o usuário prefere disparar as
+  buscas por um botão, para controlar quando roda e quanto o banco cresce. Volta a fazer sentido com
+  vários usuários (ninguém vai clicar por eles) ou se o dono quiser alertas de vagas novas. Quando voltar:
+  worker separado (`worker.ts`), pg-boss no schema `pgboss` sem acesso de `anon`/`authenticated`.
 
 ## 🎨 Produto e interface
 
@@ -140,6 +148,9 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   com categoria definida o termo de busca não filtrava (typescript, node.js e node trouxeram as mesmas 17,
   incluindo vagas fora de tecnologia). Somar outra fonte internacional gratuita (Himalayas ou RemoteOK) e
   usar o Quality/Match Score para filtrar o ruído.
+- [ ] **Lista de empresas bloqueadas** (2026-11-29): plataformas de "treino de IA" e gig (Micro1, Mercor, Turing,
+  Strider) publicam muitas vagas com títulos como "Fully Remote | Upto $85/hr". Termos de título não pegam bem;
+  um bloqueio por empresa (por busca ou global) resolve. Ver `docs/research/termos-de-vagas.md`.
 - [ ] ~~Descoberta automática de boards ATS~~ → **movida para o roadmap (etapa 4.5)**.
 - [ ] **Ingestão de alertas por e-mail** (LinkedIn, Gupy, Indeed, Glassdoor) — o único caminho limpo para
   LinkedIn e Gupy (ver `docs/research/fontes-de-vagas.md`, seção C). Desenho recomendado: filtro no Gmail →

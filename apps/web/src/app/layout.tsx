@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Geist } from 'next/font/google'
-import { themeScript } from '@/lib/theme-script'
 import { cn } from '@/lib/utils'
 import { Providers } from './providers'
 
@@ -13,20 +12,14 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7f8f7' },
-    { media: '(prefers-color-scheme: dark)', color: '#18181b' },
-  ],
+  themeColor: '#161618',
+  colorScheme: 'dark',
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    // suppressHydrationWarning: the theme script may add `dark` to <html> before React hydrates.
-    <html lang="pt-BR" className={cn('font-sans', geist.variable)} suppressHydrationWarning>
-      <head>
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static, first-party theme script (no user input) */}
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
+    // Single dark theme for now: `dark` keeps the shadcn `dark:` variants on.
+    <html lang="pt-BR" className={cn('dark font-sans', geist.variable)}>
       <body className="bg-background text-foreground antialiased">
         <Providers>{children}</Providers>
       </body>

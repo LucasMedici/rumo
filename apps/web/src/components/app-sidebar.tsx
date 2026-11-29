@@ -7,10 +7,7 @@ import {
   FileText,
   LogOut,
   Mic,
-  Monitor,
-  Moon,
   Search,
-  Sun,
   Telescope,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -19,12 +16,7 @@ import { Suspense } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -42,7 +34,6 @@ import {
 } from '@/components/ui/sidebar'
 import { signOut } from '@/features/auth/actions'
 import { useMe } from '@/features/identity/use-me'
-import { type ThemePreference, useTheme } from '@/lib/theme'
 
 const NAV = [
   { href: '/discover', label: 'Descobrir', icon: Telescope },
@@ -128,15 +119,8 @@ function NavItems({ pathname }: { pathname: string | null }) {
   })
 }
 
-const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: 'light', label: 'Claro', icon: Sun },
-  { value: 'dark', label: 'Escuro', icon: Moon },
-  { value: 'system', label: 'Automático', icon: Monitor },
-]
-
 function UserMenu() {
   const { data: me } = useMe()
-  const { preference, setPreference } = useTheme()
   const displayName = me?.name ?? me?.email ?? 'Minha conta'
 
   return (
@@ -159,21 +143,6 @@ function UserMenu() {
             <ChevronsUpDown className="ml-auto" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Tema</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={preference}
-                onValueChange={(value) => setPreference(value as ThemePreference)}
-              >
-                {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    <Icon aria-hidden="true" />
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => signOut()}>
               <LogOut aria-hidden="true" />
               Sair

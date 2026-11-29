@@ -114,8 +114,12 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   tipografia (hoje Geist, padrão do template; avaliar uma fonte com mais personalidade), favicon e
   imagem de compartilhamento. Referências que o usuário citou: [lumiaclin.com.br](https://lumiaclin.com.br/),
   [hooby.com.br](https://hooby.com.br/), [abacatepay.com](https://www.abacatepay.com/).
-- [ ] **Decidir o tema principal** (claro ou escuro) quando houver mais uso real; hoje o padrão é
-  "Automático" (segue o sistema operacional).
+- [x] **Decidir o tema principal (2026-11-29):** tema único escuro "Grafite + floresta" (grafite
+  neutro, primária verde-floresta, limão só em destaques). O alternador Claro/Escuro/Automático saiu.
+- [ ] **Tema claro (de volta, mais à frente)**: o usuário quer pensar nele depois. A paleta clara
+  anterior e o alternador (`lib/theme.ts` + `lib/theme-script.ts`, script inline no `<head>` contra
+  flash) estão no histórico do git antes do commit que removeu o tema claro. Ao voltar: tokens
+  claros em `:root`, escuros em `.dark`, e tirar a classe `dark` fixa do `<html>`.
 - [ ] **i18n da interface** (pt-BR / en).
 - [ ] **Landing page** de verdade na home (`/`).
 

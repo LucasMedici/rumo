@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/sidebar'
 import { signOut } from '@/features/auth/actions'
 import { useMe } from '@/features/identity/use-me'
+import { StorageMeter } from '@/features/storage/components/storage-meter'
 
 const NAV = [
   { href: '/discover', label: 'Descobrir', icon: Telescope },
@@ -89,6 +90,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        <StorageMeter />
         <UserMenu />
       </SidebarFooter>
       <SidebarRail />
@@ -108,6 +110,8 @@ function NavItems({ pathname }: { pathname: string | null }) {
         <SidebarMenuButton
           isActive={active}
           tooltip={label}
+          // Active item in green; hover stays neutral (sidebar-accent) so the two never look alike.
+          className="data-active:bg-accent data-active:text-accent-foreground data-active:hover:bg-accent data-active:hover:text-accent-foreground"
           render={<Link href={href} aria-current={active ? 'page' : undefined} />}
         >
           <Icon aria-hidden="true" />

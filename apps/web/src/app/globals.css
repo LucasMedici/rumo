@@ -8,6 +8,7 @@
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --color-highlight: var(--highlight);
+  --color-warning: var(--warning);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -70,6 +71,8 @@
   --accent: #183a2a;
   --accent-foreground: #e3f4ea;
   --destructive: oklch(0.704 0.191 22.216);
+  /* Attention without alarm (e.g. storage above 70%). */
+  --warning: #e5a83b;
   --border: #2e2e33;
   --input: #3a3a40;
   --ring: #4cc38a;
@@ -83,8 +86,9 @@
   --sidebar-foreground: #a1a1aa;
   --sidebar-primary: #23855a;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1b3a2b;
-  --sidebar-accent-foreground: #e3f4ea;
+  /* Hover/open state in the menu: neutral, so it never looks like the active (green) item. */
+  --sidebar-accent: #222225;
+  --sidebar-accent-foreground: #ececed;
   --sidebar-border: #222225;
   --sidebar-ring: #4cc38a;
   /* Small, meaningful accents: new items, strong match. Never large blocks. */

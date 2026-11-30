@@ -1,0 +1,184 @@
+# Rumo — onde estamos e próximos passos
+
+> Documento de passagem de contexto (atualizado em 2026-11-30). Serve para retomar o projeto sem o
+> histórico das conversas: quem for continuar (você ou uma sessão nova do Claude Code) deve ler este
+> arquivo, o [`docs/backlog.md`](backlog.md) e as pesquisas em [`docs/research/`](research/).
+>
+> **Atenção:** o `CLAUDE.md` (regras completas do projeto) está no `.gitignore` e só existe na máquina
+> principal. Se ele não estiver disponível, as regras essenciais estão resumidas abaixo.
+
+## Como pedir para o Claude Code continuar
+
+> Leia `docs/roadmap.md`, `docs/backlog.md` e o código antes de começar. Vamos fazer a **etapa X**.
+> Apresente o plano primeiro e espere meu OK antes de codar. Siga as regras essenciais do roadmap.
+
+Combinado de trabalho:
+- Discutir o plano antes de codar.
+- Entregas pequenas, testadas pelo usuário antes do commit.
+- Perguntar antes de publicar.
+
+## Estado atual
+
+**Etapas 0 a 4 concluídas** (última: `785f1a3`, CI verde). O Job Finder já faz o ciclo principal:
+
+| Etapa | O que entregou |
+|---|---|
+| 0 | Monorepo pnpm, Biome, CI, Supabase (Postgres) seguro: schema `rumo`, RLS, TLS verificado |
+| 1 | Login com e-mail e senha, GitHub e Google (Supabase Auth); a API valida o JWT via JWKS |
+| 2 | Vaga canônica (`jobs`, `companies`, `job_listings`), import manual, Minhas vagas |
+| Design | Menu de hub à esquerda, tema escuro único "Grafite + floresta" |
+| 3 | Framework de fontes (adapters), primeiras fontes, buscas salvas, tela Descobrir |
+| 4 | Retenção e armazenamento, **busca única em várias fontes** com botão "Buscar vagas" e painel de progresso, Himalayas, sites de carreira de 14 empresas, 9 buscas prontas |
+
+**Detalhes da etapa 4:**
+- **Sem busca automática:** decisão do usuário. As buscas rodam quando ele clica em "Buscar vagas", para controlar quando roda e quanto o banco cresce.
+- **Fontes ativas:**
+  - Himalayas (remotas abertas ao Brasil);
+  - sites de carreira de 14 empresas via Greenhouse, Lever e Ashby (OpenAI, Anthropic, Databricks, Palantir, Cognition, Decagon, Glean, Scale AI, Cohere, Nubank, Stone, QuintoAndar, EBANX, VTEX);
+  - Remotive;
+  - comunidades brasileiras no GitHub (backend-br/vagas e similares);
+  - import manual.
+- **Buscas da conta:** 9 buscas prontas, todas **só Pleno (Mid-level)** por decisão do usuário ("tirar as vagas de sênior por enquanto"). As 4 buscas antigas estão pausadas.
+- **Banco:** ~12 MB de 500 MB (plano grátis do Supabase); o medidor fica no rodapé do menu.
+
+## Próximas etapas (ordem combinada)
+
+### Etapa 5 — Busca e filtros no Descobrir ← próxima
+
+**Objetivo:** encontrar rápido o que interessa entre as vagas que as buscas trouxeram. Pedido do usuário: busca por texto + filtros (ex.: "só sênior").
+
+**Plano sugerido** (apresentar e ajustar com o usuário antes de codar):
+
+1. **Contrato** (`packages/contracts/src/jobs.ts`): `discoverQuerySchema`, que estende `listJobsQuerySchema` (`limit`, `cursor`) com:
+   - `q`: texto, procurado no cargo e na empresa;
+   - `seniority[]`, `workMode[]`;
+   - `location`: `brazil` | `remote_international`;
+   - `source[]`: himalayas, company-boards, remotive, github-issues;
+   - `searchId`: só as vagas de uma busca;
+   - `hasSalary`: boolean;
+   - `newOnly`: só as da última busca;
+   - `sort`: `recent` (padrão) ou `salary`.
+2. **API** (`apps/api/src/modules/jobs/`):
+   - `GET /discover` aceita esses filtros; o `jobsService.discoverForUser` monta o `where` do Prisma.
+   - **Cuidado:** hoje o `where` já filtra só buscas ativas e vagas não vencidas (`expires_at`). Os filtros novos se somam a isso.
+   - **Texto:**
+     - **v1:** `contains` + `mode: 'insensitive'` no título e no nome da empresa (o volume é de centenas a poucos milhares de vagas).
+     - **Acentos** ("sênior" vs "senior"): avaliar uma coluna normalizada (minúsculas, sem acento), preenchida no `upsertFromSource`/`importManual`.
+     - **Depois** (o roadmap prevê): `tsvector` + `unaccent`/`pg_trgm` em migration com SQL próprio.
+   - **"Brasil" e "remoto internacional":** reaproveitar as regras de `searches/domain/criteria.ts` (`isRemoteAcceptingBrazil`) ou aproximar com `country_code`/`work_mode` no SQL. Registrar a decisão.
+   - Testes: `jobs.service.test.ts` (o `where` gerado) e `jobs.routes.test.ts` (validação dos parâmetros).
+3. **Web** (`apps/web/src/features/discover/`):
+   - **Barra de filtros no topo da lista:** campo de busca + chips (Senioridade, Onde, Modalidade, Fonte, Busca, "Com salário", "Só novas"), seguindo a diretriz de design "filtros como barra/chips no topo da lista".
+   - **Filtros na URL** (`?q=&seniority=mid&...`): recarregar e compartilhar o link mantém o filtro. O `?job=` (vaga selecionada) já está na URL; preservar os dois.
+   - Hooks que leem a URL precisam de `<Suspense>` (exigência do `cacheComponents` do Next 16; o `next build` falha sem isso).
+   - O hook `useDiscover` (`features/jobs/api.ts`) passa os filtros na query key.
+   - **Contador e estado vazio:** "23 vagas", e "Nenhuma vaga com esses filtros", com um botão "Limpar filtros".
+4. **Pronto quando:**
+   - filtrar por texto, senioridade, fonte e "só novas" funciona;
+   - o filtro sobrevive a recarregar a página;
+   - o layout continua cabendo na tela (as colunas rolam por dentro);
+   - lint, typecheck, testes e `next build` passam.
+
+### Etapa 7 — Acompanhamento (ocultar, status, candidaturas)
+
+**Objetivo:** triagem e acompanhamento das candidaturas.
+
+**Plano sugerido:**
+1. **Banco:** `user_jobs` ganha:
+   - `status`: enum `saved` | `applied` | `interviewing` | `offer` | `rejected` | `withdrawn`;
+   - `hidden` (boolean), `notes` (texto), `applied_at`.
+   Opcionalmente, uma tabela `application_events` (linha do tempo: mudou de status, anotação, data), com `user_id`, RLS e índice.
+2. **API:**
+   - `PATCH /jobs/:id/tracking` (status, oculta, notas);
+   - `POST /jobs/:id/hide` como atalho;
+   - o Descobrir passa a esconder as vagas ocultas;
+   - incluir o método novo no CORS se for diferente de GET/POST/PATCH/DELETE.
+3. **Web:**
+   - **Ações rápidas no card do Descobrir:** "Ocultar" e "Candidatei", seguindo o padrão de botão por cima do link esticado, com `z-10`;
+   - **Minhas vagas:** abas ou filtros por status, e a linha do tempo no detalhe da vaga.
+4. **Retenção:**
+   - qualquer vaga com registro em `user_jobs` já conta como interação e nunca é apagada;
+   - decidir se "oculta" conta como interação (sugestão: **não**, a oculta pode ser apagada pela limpeza).
+
+### Depois (ordem a confirmar)
+
+- **6 — Deduplicação entre fontes:** a mesma vaga em fontes diferentes (ex.: Himalayas e o site da empresa) vira uma vaga com vários `job_listings`. A regra é conservadora: na dúvida, não fundir, e toda fusão fica rastreável. As funções puras ficam em `jobs/domain/`, com testes.
+- **4.5 — Mais empresas e cargos de IA/FDE:**
+  - descobrir boards Greenhouse, Lever e Ashby a partir do "Who is hiring" do Hacker News e do Common Crawl, e deixar o usuário colar o link do site de carreira de qualquer empresa (hoje o catálogo `companyBoards` em `contracts/sources.ts` é fixo);
+  - identificar cargos de IA/FDE pela descrição, não só pelo título.
+- **8 — Perfil e skills:** taxonomia única de skills, extração por dicionário nas vagas e perfil mínimo do usuário.
+- **9 — Job Quality Score** e **10 — Candidate Match Score:** notas independentes, cada uma com o detalhamento dos motivos. Usar o interesse do usuário em FDE e IA no Match Score.
+- **Fora do Job Finder** (não implementar sem pedido explícito): Resume Generator e Interview Simulator.
+
+**Pendências menores:** ver `docs/backlog.md`. Entre elas:
+- bloquear empresas de "treino de IA" (Micro1, Mercor);
+- a regra dos 60 dias nos sites das empresas;
+- a chave opcional da Himalayas;
+- o checklist de produção (domínio, SMTP, deploy).
+
+## Regras essenciais (resumo do CLAUDE.md)
+
+**Stack:**
+- pnpm workspaces: `apps/web`, `apps/api`, `packages/contracts`, `packages/config`.
+- Node 24, pnpm 12.
+- **API:** Fastify + TypeScript + Zod (`fastify-type-provider-zod`). **Não usar NestJS.**
+- **Web:** Next.js 16 (App Router, Turbopack, `cacheComponents`), React 19, Tailwind 4, shadcn/ui (Base UI), TanStack Query. Ler `apps/web/node_modules/next/dist/docs/` antes de usar APIs do Next.
+- **Contratos:** schemas Zod em `packages/contracts`, compartilhados por web e API, com imports relativos usando `.ts` e nada de `enum`/`namespace`.
+- **Banco:** Supabase Postgres via Prisma, com migrations versionadas em `apps/api/prisma/migrations/`.
+
+**Banco e segurança:**
+- **Todas as tabelas ficam no schema `rumo`.** Toda tabela nova precisa de `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` na própria migration.
+- O isolamento entre usuários é feito **no backend**, sempre filtrando por `user_id`.
+- `$queryRaw` não usa o schema automaticamente: escrever `rumo.tabela`.
+- **Banco único (dev = uso real):** nunca rodar `migrate reset`, `db push --force-reset`, `DROP` ou apagar dados sem confirmação explícita do usuário. Migrations são mostradas ao usuário antes de aplicar (`pnpm --filter @rumo/api db:migrate`).
+- Rotas protegidas usam `requireAuth` como hook **`preValidation`**.
+- Erros sempre no formato `{ error: { code, message, details? } }` (subclasses de `AppError`).
+- O CORS lista os métodos explicitamente.
+
+**Arquitetura (monólito modular):**
+- Cada módulo exporta rotas e services; as dependências são montadas à mão em `apps/api/src/container.ts`, sem framework de DI.
+- Cada módulo é dono das suas tabelas; outros módulos usam o service dele.
+- Regras de negócio são funções puras em `domain/`, com testes.
+
+**Fontes de vagas:**
+- Somente APIs oficiais, feeds e integrações autorizadas. **Proibido scraping de LinkedIn, Gupy, Indeed, Glassdoor, Wellfound e YC Work at a Startup.**
+- Conferir termos de uso **e** preço antes de integrar uma fonte.
+- Nova fonte = pasta em `job-sources/adapters/<fonte>/` (adapter + fixture real + testes) + registro em `container.ts` + `sourceKeys`/`searchSourceSchema` em `contracts/sources.ts` + rótulos em `web/features/searches/format.ts` + linha em `job_sources` numa migration.
+- Ao mudar a normalização, subir o `normalizationVersion` do adapter.
+
+**Busca:** filtro central em `apps/api/src/modules/searches/domain/criteria.ts`, igual para todas as fontes:
+- vaga que não casa com nenhuma busca não é gravada;
+- editar critérios ou fontes de uma busca refaz o filtro nas vagas que ela já tinha;
+- o Descobrir mostra só as buscas ativas;
+- "Nova" = encontrada na última busca.
+
+**Retenção** (`jobs/domain/retention.ts`):
+- vagas fora de Minhas vagas são apagadas após 30 dias sem aparecer, 60 dias desde que foram encontradas, publicação há mais de 30 dias (exceto sites de empresa) ou validade vencida;
+- vagas salvas nunca são apagadas.
+
+**Código:**
+- TypeScript `strict`. Código, identificadores e commits em **inglês**; textos de interface em **português**.
+- Biome: 2 espaços, aspas simples, sem ponto e vírgula, linha de 100.
+- Evitar abstração sem uso real.
+- Na web, usar sempre os tokens de cor (`bg-background`, `text-muted-foreground`…), nunca cores fixas.
+
+**Documentação:**
+- README em inglês, com cópia pt-BR em `docs/README.pt-BR.md`; ao alterar um, atualizar o outro.
+- Pendências "para depois" vão para `docs/backlog.md`.
+
+**Commits:** **nunca** adicionar `Co-Authored-By: Claude` nem "Generated with Claude Code".
+
+## Comandos
+
+```bash
+nvm use                                    # Node 24
+pnpm install
+cp apps/api/.env.example apps/api/.env     # DATABASE_URL (Session pooler) e SUPABASE_URL
+cp apps/web/.env.example apps/web/.env.local
+pnpm dev                                   # web :3000 + API :3333
+pnpm lint && pnpm typecheck && pnpm test   # verificações (o CI roda isso + o build)
+pnpm --filter @rumo/web build              # pega erros do Next (Suspense/cacheComponents)
+pnpm --filter @rumo/api db:migrate         # aplica migrations (revisar antes!)
+```
+
+Se uma mudança no `globals.css` não aparecer no `next dev`: parar o dev, apagar `apps/web/.next` e subir de novo.

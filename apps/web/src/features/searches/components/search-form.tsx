@@ -2,6 +2,8 @@
 
 import {
   type CreateSearchInput,
+  companyBoardIds,
+  companyBoards,
   createSearchSchema,
   githubJobRepos,
   type Search,
@@ -18,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api-client'
 import { SENIORITY_LABELS, WORK_MODE_LABELS } from '../../jobs/format'
 import {
+  COMPANY_GROUP_LABELS,
   GITHUB_REPO_LABELS,
   LOCATION_HINTS,
   LOCATION_LABELS,
@@ -46,6 +49,9 @@ export function SearchForm({ search, submitLabel, onSubmit, onCancel }: Props) {
     new Set(search?.sources.map((source) => source.key) ?? sourceKeys),
   )
   const criteria = search?.criteria
+  const chosenBoards =
+    search?.sources.find((source) => source.key === 'company-boards')?.options.boards ??
+    companyBoardIds
   const githubRepos =
     search?.sources.find((source) => source.key === 'github-issues')?.options.repos ??
     githubJobRepos
@@ -159,6 +165,22 @@ export function SearchForm({ search, submitLabel, onSubmit, onCancel }: Props) {
                 <span className="text-muted-foreground text-xs">{SOURCE_DESCRIPTIONS[key]}</span>
               </span>
             </label>
+            {key === 'company-boards' && sources.has(key) ? (
+              <div className="mt-3 grid gap-4 pl-7">
+                {Object.entries(COMPANY_GROUP_LABELS).map(([group, label], index, groups) => (
+                  <CheckChips
+                    key={group}
+                    name="companyBoards"
+                    legend={label}
+                    options={companyBoards
+                      .filter((board) => board.group === group)
+                      .map((board) => ({ value: board.id, label: board.name }))}
+                    defaultValue={chosenBoards}
+                    errors={index === groups.length - 1 ? errors.companyBoards : undefined}
+                  />
+                ))}
+              </div>
+            ) : null}
             {key === 'github-issues' && sources.has(key) ? (
               <div className="mt-3 pl-7">
                 <CheckChips
@@ -195,11 +217,11 @@ function readForm(data: FormData) {
   const text = (key: string) => String(data.get(key) ?? '')
   const all = (key: string) => data.getAll(key).map(String)
   // Plain values: the shared schema validates (and types) them.
-  const sources = all('sources').map((key) =>
-    key === 'github-issues'
-      ? { key, options: { repos: all('githubRepos') } }
-      : { key, options: {} },
-  )
+  const optionsFor: Record<string, () => object> = {
+    'github-issues': () => ({ repos: all('githubRepos') }),
+    'company-boards': () => ({ boards: all('companyBoards') }),
+  }
+  const sources = all('sources').map((key) => ({ key, options: optionsFor[key]?.() ?? {} }))
   return {
     name: text('name').trim(),
     criteria: {
@@ -214,29 +236,28 @@ function readForm(data: FormData) {
 }
 
 /** pt-BR messages for what can go wrong in this form (the shared schema speaks English). */
+const MESSAGES: Record<string, string> = {
+  name: 'Dê um nome com pelo menos 2 caracteres.',
+  includeTerms: 'Use até 40 termos, cada um com até 60 caracteres.',
+  excludeTerms: 'Use até 80 termos, cada um com até 60 caracteres.',
+  githubRepos: 'Escolha pelo menos um repositório.',
+  companyBoards: 'Escolha pelo menos uma empresa.',
+  sources: 'Escolha pelo menos uma fonte.',
+}
+
+/** Schema path → form field ("sources.1.options.boards" → "companyBoards"). */
+function fieldOf(path: string[]): string {
+  if (path[0] === 'criteria') return path[1] ?? 'form'
+  if (path[0] === 'sources' && path.includes('repos')) return 'githubRepos'
+  if (path[0] === 'sources' && path.includes('boards')) return 'companyBoards'
+  return path[0] ?? 'form'
+}
+
 function fieldErrors(error: z.ZodError): FieldErrors {
   const errors: FieldErrors = {}
   for (const issue of error.issues) {
-    const path = issue.path.map(String)
-    const field =
-      path[0] === 'criteria'
-        ? (path[1] ?? 'form')
-        : path[0] === 'sources' && path.includes('repos')
-          ? 'githubRepos'
-          : (path[0] ?? 'form')
-    const message =
-      field === 'name'
-        ? 'Dê um nome com pelo menos 2 caracteres.'
-        : field === 'includeTerms'
-          ? 'Use até 40 termos, cada um com até 60 caracteres.'
-          : field === 'excludeTerms'
-            ? 'Use até 80 termos, cada um com até 60 caracteres.'
-            : field === 'githubRepos'
-              ? 'Escolha pelo menos um repositório.'
-              : field === 'sources'
-                ? 'Escolha pelo menos uma fonte.'
-                : 'Valor inválido.'
-    errors[field] ??= [message]
+    const field = fieldOf(issue.path.map(String))
+    errors[field] ??= [MESSAGES[field] ?? 'Valor inválido.']
   }
   return errors
 }

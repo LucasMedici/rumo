@@ -44,7 +44,13 @@ function normalized(payload: Payload): NormalizedPosting {
 
 function fakeAdapter(
   postings: RawPosting[],
-  options: { key?: string; fetchError?: Error; stages?: string[]; homeCountry?: string } = {},
+  options: {
+    key?: string
+    fetchError?: Error
+    stages?: string[]
+    homeCountry?: string
+    alwaysCurrent?: boolean
+  } = {},
 ) {
   const adapter: JobSourceAdapter<{ repo?: string }> = {
     key: options.key ?? 'fake',
@@ -52,6 +58,7 @@ function fakeAdapter(
     normalizationVersion: NORMALIZATION_VERSION,
     minIntervalMs: 0,
     ...(options.homeCountry && { homeCountry: options.homeCountry }),
+    ...(options.alwaysCurrent && { alwaysCurrent: true }),
     fetch: vi.fn(async function* (_query, { report }: FetchContext) {
       for (const stage of options.stages ?? []) report(stage)
       if (options.fetchError) throw options.fetchError
@@ -352,6 +359,25 @@ describe('retention: postings published too long ago', () => {
       skipped: 0,
       updated: 1,
     })
+  })
+})
+
+describe('retention: sources that only list open jobs (company career boards)', () => {
+  it('keeps old postings: an old posting on a career board is still an open job', async () => {
+    const old = new Date(Date.now() - 90 * 86_400_000).toISOString()
+    const adapter = fakeAdapter(
+      [posting('1', { title: 'Forward Deployed Engineer', postedAt: old })],
+      {
+        alwaysCurrent: true,
+      },
+    )
+    const { runner } = setup([adapter], {}, { retention: true })
+
+    expect(await runner.executeRun(RUN_ID, 'fake', [search('any')])).toMatchObject({
+      created: 1,
+      skipped: 0,
+    })
+    expect(vi.mocked(adapter.fetch).mock.calls[0]?.[0].postedAfter).toBeNull()
   })
 })
 

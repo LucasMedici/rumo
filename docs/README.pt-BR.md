@@ -35,7 +35,7 @@ O **Rumo** é um Career Hub que organiza toda a jornada:
 
 ### Job Finder — *em desenvolvimento*
 
-- **Busca unificada** em fontes nacionais e internacionais: ATS de empresas (Greenhouse, Lever, Ashby), agregadores (Adzuna, Remotive e outros), Hacker News e comunidades brasileiras no GitHub.
+- **Busca unificada** em fontes nacionais e internacionais: ATS de empresas (Greenhouse, Lever, Ashby), agregadores (Himalayas, Remotive e outros), Hacker News e comunidades brasileiras no GitHub.
 - **Deduplicação inteligente**: a mesma vaga publicada em vários lugares aparece uma vez só.
 - **Job Quality Score**: identifica anúncios incompletos, desatualizados ou com sinais de fraude.
 - **Candidate Match Score**: mostra o quanto a vaga combina com as suas skills, senioridade, localização e objetivos — e o que está faltando.
@@ -103,7 +103,7 @@ rumo/
 - [x] Autenticação (e-mail e senha, GitHub, Google) e proteções na API
 - [x] Modelo de vagas, import manual, listagem e detalhe
 - [x] Primeiras fontes de vagas (Remotive, vagas da comunidade no GitHub), buscas salvas e a tela Descobrir
-- [ ] Busca em várias fontes com um clique, controle de armazenamento e retenção, Himalayas e ATS das empresas (Greenhouse, Lever, Ashby)
+- [x] Busca em várias fontes com um clique, controle de armazenamento e retenção, Himalayas e ATS das empresas (Greenhouse, Lever, Ashby)
 - [ ] Busca e filtros
 - [ ] Deduplicação entre fontes
 - [ ] Favoritos e acompanhamento de candidaturas

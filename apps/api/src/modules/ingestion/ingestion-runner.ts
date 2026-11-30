@@ -113,7 +113,11 @@ export class IngestionRunner {
         id: search.id,
         criteria: compileCriteria(search.criteria),
       }))
-      const cutoffs = this.deps.retention ? retentionCutoffs(this.deps.retention, new Date()) : null
+      // Sources that only list open jobs skip the "published too long ago" rule.
+      const cutoffs =
+        this.deps.retention && !adapter.alwaysCurrent
+          ? retentionCutoffs(this.deps.retention, new Date())
+          : null
       const query = {
         terms: [...new Set(searches.flatMap((search) => search.criteria.includeTerms))],
         options: searches.map((search) =>

@@ -24,6 +24,7 @@ export const testEnv: Env = {
   RATE_LIMIT_MAX: 1000,
   TRUST_PROXY: false,
   GITHUB_TOKEN: undefined,
+  HIMALAYAS_API_KEY: undefined,
   RETENTION_MAX_POSTING_AGE_DAYS: 30,
   RETENTION_UNSEEN_DAYS: 30,
   RETENTION_MAX_AGE_DAYS: 60,
@@ -68,7 +69,7 @@ export function buildTestApp({
     },
   }
   const runner = new IngestionRunner({ prisma: fakePrisma, registry, http: noNetwork, jobs })
-  const searches = searchesService ?? new SearchesService({ prisma: fakePrisma, registry })
+  const searches = searchesService ?? new SearchesService({ prisma: fakePrisma, registry, jobs })
   const container: Container = {
     env: { ...testEnv, ...env },
     prisma: fakePrisma,

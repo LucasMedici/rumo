@@ -51,6 +51,11 @@ export interface JobSourceAdapter<TOptions = unknown> {
   readonly minIntervalMs: number
   /** Country assumed when a posting doesn't say (Brazilian community boards → "BR"). */
   readonly homeCountry?: string
+  /**
+   * Every posting it returns is open right now (company career boards list only open jobs), so
+   * the "published too long ago" retention rule doesn't apply: an old posting is still a real job.
+   */
+  readonly alwaysCurrent?: boolean
   /** Streams the postings, page by page. */
   fetch(query: FetchQuery<TOptions>, context: FetchContext): AsyncIterable<RawPosting>
   /** Converts one posting; throws when the payload is unusable (counted as a failed item). */

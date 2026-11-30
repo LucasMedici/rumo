@@ -3,8 +3,10 @@ import {
   type JobDetail,
   type JobListResponse,
   type ListJobsQuery,
+  type Seniority,
   salaryStateSchema,
   type UpdateJobInput,
+  type WorkMode,
 } from '@rumo/contracts'
 import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
@@ -79,7 +81,10 @@ export class JobsService {
     { limit, cursor }: ListJobsQuery,
   ): Promise<JobListResponse> {
     const rows = await this.prisma.job.findMany({
-      where: { searches: { some: { search: { userId, enabled: true } } } },
+      where: {
+        searches: { some: { search: { userId, enabled: true } } },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], // expired: hidden
+      },
       orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
@@ -214,6 +219,37 @@ export class JobsService {
     }
   }
 
+  /** The fields the search criteria look at, plus the sources each job came from. */
+  async findForMatching(jobIds: string[]): Promise<
+    {
+      id: string
+      title: string
+      seniority: Seniority | null
+      workMode: WorkMode | null
+      countryCode: string | null
+      locationText: string | null
+      sourceKeys: string[]
+    }[]
+  > {
+    if (jobIds.length === 0) return []
+    const rows = await this.prisma.job.findMany({
+      where: { id: { in: jobIds } },
+      select: {
+        id: true,
+        title: true,
+        seniority: true,
+        workMode: true,
+        countryCode: true,
+        locationText: true,
+        listings: { select: { sourceKey: true } },
+      },
+    })
+    return rows.map(({ listings, ...job }) => ({
+      ...job,
+      sourceKeys: listings.map((listing) => listing.sourceKey),
+    }))
+  }
+
   /** The jobs behind postings already turned into jobs: externalId → jobId. */
   async findJobIdsBySource(sourceKey: string, externalIds: string[]): Promise<Map<string, string>> {
     if (externalIds.length === 0) return new Map()
@@ -283,14 +319,16 @@ export class JobsService {
   }
 }
 
-/** Not in anyone's list, and closed, too old or published too long ago. */
+/** Not in anyone's list, and closed, too old, published too long ago or expired. */
 function disposable(cutoffs: RetentionCutoffs): PrismaTypes.JobWhereInput {
   return {
     users: { none: {} },
     OR: [
       { lastSeenAt: { lt: cutoffs.unseenBefore } },
       { firstSeenAt: { lt: cutoffs.foundBefore } },
-      { postedAt: { lt: cutoffs.postedBefore } },
+      // Company career boards list only open jobs: an old posting there is still a real job.
+      { postedAt: { lt: cutoffs.postedBefore }, listings: { none: { source: { kind: 'ats' } } } },
+      { expiresAt: { lt: cutoffs.now } },
     ],
   }
 }
@@ -348,6 +386,7 @@ function toSourceJobData(input: SourceJob) {
     salaryCurrency: input.salary?.currency ?? null,
     salaryPeriod: input.salary?.period ?? null,
     postedAt: input.postedAt,
+    expiresAt: input.expiresAt ?? null,
   }
 }
 

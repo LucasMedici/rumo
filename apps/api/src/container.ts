@@ -7,7 +7,9 @@ import { UsersService } from './modules/identity/users.service.js'
 import { IngestionRunner } from './modules/ingestion/ingestion-runner.js'
 import { RetentionService } from './modules/ingestion/retention.service.js'
 import { SearchRunsService } from './modules/ingestion/search-runs.service.js'
+import { createCompanyBoardsAdapter } from './modules/job-sources/adapters/company-boards/company-boards.adapter.js'
 import { createGithubIssuesAdapter } from './modules/job-sources/adapters/github-issues/github-issues.adapter.js'
+import { createHimalayasAdapter } from './modules/job-sources/adapters/himalayas/himalayas.adapter.js'
 import { remotiveAdapter } from './modules/job-sources/adapters/remotive/remotive.adapter.js'
 import { createSourceRegistry } from './modules/job-sources/core/registry.js'
 import { JobsService } from './modules/jobs/jobs.service.js'
@@ -34,7 +36,10 @@ export type Container = {
 export function createContainer(env: Env): Container {
   const prisma = createPrisma(env.DATABASE_URL)
   const jobsService = new JobsService(prisma)
+  // Order = order in the progress panel (the biggest source first).
   const registry = createSourceRegistry([
+    createHimalayasAdapter({ apiKey: env.HIMALAYAS_API_KEY }),
+    createCompanyBoardsAdapter(),
     remotiveAdapter,
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
@@ -44,7 +49,7 @@ export function createContainer(env: Env): Container {
     maxAgeDays: env.RETENTION_MAX_AGE_DAYS,
   }
   const retention = new RetentionService({ prisma, jobs: jobsService, policy: retentionPolicy })
-  const searchesService = new SearchesService({ prisma, registry })
+  const searchesService = new SearchesService({ prisma, registry, jobs: jobsService })
   const ingestionRunner = new IngestionRunner({
     prisma,
     registry,

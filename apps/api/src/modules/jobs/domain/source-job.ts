@@ -39,6 +39,8 @@ export const sourceJobSchema = z.object({
     })
     .nullable(),
   postedAt: z.date().nullable(),
+  /** When the source stops listing it, if the source says (its terms may ask to remove it then). */
+  expiresAt: z.date().nullable().optional(),
 })
 
 export type SourceJob = z.infer<typeof sourceJobSchema>

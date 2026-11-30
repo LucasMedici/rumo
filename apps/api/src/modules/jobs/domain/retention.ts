@@ -3,6 +3,8 @@ import type { RetentionPolicy } from '@rumo/contracts'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export type RetentionCutoffs = {
+  /** Jobs whose source expiry date is before this have expired. */
+  now: Date
   /** Postings published before this are too old: not ingested, and removed if kept. */
   postedBefore: Date
   /** Jobs no source listed since this date are considered closed. */
@@ -15,6 +17,7 @@ export type RetentionCutoffs = {
 export function retentionCutoffs(policy: RetentionPolicy, now: Date): RetentionCutoffs {
   const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS)
   return {
+    now,
     postedBefore: daysAgo(policy.maxPostingAgeDays),
     unseenBefore: daysAgo(policy.unseenDays),
     foundBefore: daysAgo(policy.maxAgeDays),

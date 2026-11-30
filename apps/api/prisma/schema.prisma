@@ -129,6 +129,8 @@ model Job {
   firstSeenAt    DateTime        @default(now()) @map("first_seen_at") @db.Timestamptz(6)
   lastSeenAt     DateTime        @default(now()) @map("last_seen_at") @db.Timestamptz(6)
   closedAt       DateTime?       @map("closed_at") @db.Timestamptz(6)
+  /// When the source stops listing the job (Himalayas `expiryDate`); hidden and removed after it
+  expiresAt      DateTime?       @map("expires_at") @db.Timestamptz(6)
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 

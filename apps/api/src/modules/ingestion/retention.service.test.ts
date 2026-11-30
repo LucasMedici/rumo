@@ -53,6 +53,7 @@ describe('RetentionService', () => {
     const result = await service.purge()
 
     expect(jobs.deleteDisposable).toHaveBeenCalledWith({
+      now: NOW,
       postedBefore: new Date('2026-10-30T12:00:00Z'),
       unseenBefore: new Date('2026-10-30T12:00:00Z'),
       foundBefore: new Date('2026-09-30T12:00:00Z'),

@@ -35,7 +35,7 @@ Job hunting today means ten open tabs, the same search repeated across different
 
 ### Job Finder — *in development*
 
-- **Unified search** across national and international sources: company ATS boards (Greenhouse, Lever, Ashby), aggregators (Adzuna, Remotive and more), Hacker News and Brazilian developer communities on GitHub.
+- **Unified search** across national and international sources: company ATS boards (Greenhouse, Lever, Ashby), aggregators (Himalayas, Remotive and more), Hacker News and Brazilian developer communities on GitHub.
 - **Smart deduplication**: the same opening posted in several places shows up only once.
 - **Job Quality Score**: flags incomplete, stale or potentially fraudulent listings.
 - **Candidate Match Score**: shows how well an opening fits your skills, seniority, location and goals — and what's missing.
@@ -103,7 +103,7 @@ rumo/
 - [x] Authentication (email and password, GitHub, Google) with API hardening
 - [x] Job model, manual import, job list and detail
 - [x] First job sources (Remotive, Brazilian GitHub job boards), saved searches and the Discover screen
-- [ ] One-click search across sources, storage control and retention, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
+- [x] One-click search across sources, storage control and retention, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
 - [ ] Search and filters
 - [ ] Cross-source deduplication
 - [ ] Favorites and application tracking

@@ -19,6 +19,8 @@ const envSchema = z.object({
   TRUST_PROXY: z.stringbool().default(false),
   /** Optional GitHub token (no scopes needed) to raise the API limit from 60 to 5,000 req/hour. */
   GITHUB_TOKEN: z.string().trim().min(1).optional(),
+  /** Optional free Himalayas API key: 60 requests/minute (works without one, with lower limits). */
+  HIMALAYAS_API_KEY: z.string().trim().min(1).optional(),
   /** Retention (days): postings published longer ago are not ingested. */
   RETENTION_MAX_POSTING_AGE_DAYS: z.coerce.number().int().positive().default(30),
   /** Jobs without interaction that no source listed for this long are removed. */

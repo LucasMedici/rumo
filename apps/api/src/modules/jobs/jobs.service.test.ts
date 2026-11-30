@@ -275,7 +275,10 @@ describe('discoverForUser', () => {
     expect(page.nextCursor).toBe(ids[1])
     expect(db.job.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { searches: { some: { search: { userId: USER_ID, enabled: true } } } },
+        where: {
+          searches: { some: { search: { userId: USER_ID, enabled: true } } },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
+        },
         orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
         take: 3,
       }),

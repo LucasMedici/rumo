@@ -12,6 +12,8 @@ import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js'
 import type { SourceRegistry } from '../job-sources/core/registry.js'
+import type { JobsService } from '../jobs/jobs.service.js'
+import { compileCriteria, matchesCriteria } from './domain/criteria.js'
 
 type CreateSearch = z.output<typeof createSearchSchema>
 type UpdateSearch = z.output<typeof updateSearchSchema>
@@ -34,7 +36,13 @@ const storedSources = z.array(searchSourceSchema)
 
 /** Saved searches of a user. Everything is scoped by `userId` (others' searches → 404). */
 export class SearchesService {
-  constructor(private readonly deps: { prisma: Prisma; registry: SourceRegistry }) {}
+  constructor(
+    private readonly deps: {
+      prisma: Prisma
+      registry: SourceRegistry
+      jobs: Pick<JobsService, 'findForMatching'>
+    },
+  ) {}
 
   async list(userId: string): Promise<Search[]> {
     const rows = await this.deps.prisma.search.findMany({
@@ -63,9 +71,14 @@ export class SearchesService {
     return toSearch(row)
   }
 
+  /**
+   * Updates the search. When the criteria or the sources change, the jobs it had already found
+   * are checked again and those that no longer fit leave "Descobrir" (only the link goes: the
+   * jobs stay, saved ones in "Minhas vagas", the others until the retention removes them).
+   */
   async update(userId: string, searchId: string, input: UpdateSearch): Promise<Search> {
     await this.findOwned(userId, searchId)
-    const row = await this.deps.prisma.search.update({
+    const updated = await this.deps.prisma.search.update({
       where: { id: searchId },
       data: {
         name: input.name,
@@ -73,9 +86,47 @@ export class SearchesService {
         criteria: input.criteria,
         sources: input.sources && this.validateSources(input.sources),
       },
-      include: searchInclude,
     })
-    return toSearch(row)
+    if (input.criteria || input.sources) {
+      await this.refilterJobs(
+        searchId,
+        searchCriteriaSchema.parse(updated.criteria),
+        storedSources.parse(updated.sources),
+      )
+    }
+    return toSearch(await this.findOwned(userId, searchId))
+  }
+
+  /** Unlinks the jobs that no longer fit the search (same matcher as the runs). */
+  private async refilterJobs(
+    searchId: string,
+    criteria: SearchCriteria,
+    sources: SearchSource[],
+  ): Promise<number> {
+    const { prisma, registry, jobs } = this.deps
+    const links = await prisma.searchJob.findMany({ where: { searchId }, select: { jobId: true } })
+    const compiled = compileCriteria(criteria)
+    const searchSources = new Set<string>(sources.map((source) => source.key))
+    const available = new Set(registry.keys())
+
+    const stale = (await jobs.findForMatching(links.map((link) => link.jobId)))
+      .filter((job) => {
+        if (!job.sourceKeys.some((key) => searchSources.has(key))) return true // source removed
+        const homeCountry =
+          job.sourceKeys
+            .filter((key) => available.has(key))
+            .map((key) => registry.get(key).homeCountry)
+            .find(Boolean) ?? null
+        return !matchesCriteria(job, compiled, homeCountry)
+      })
+      .map((job) => job.id)
+
+    for (let index = 0; index < stale.length; index += 500) {
+      await prisma.searchJob.deleteMany({
+        where: { searchId, jobId: { in: stale.slice(index, index + 500) } },
+      })
+    }
+    return stale.length
   }
 
   /** Deletes the search; the jobs it found stay (they may be in the user's list). */

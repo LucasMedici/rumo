@@ -7,6 +7,7 @@ const policy = { maxPostingAgeDays: 30, unseenDays: 30, maxAgeDays: 60 }
 describe('retentionCutoffs', () => {
   it('turns the policy into dates relative to now', () => {
     expect(retentionCutoffs(policy, NOW)).toEqual({
+      now: NOW,
       postedBefore: new Date('2026-10-30T12:00:00Z'),
       unseenBefore: new Date('2026-10-30T12:00:00Z'),
       foundBefore: new Date('2026-09-30T12:00:00Z'),

@@ -151,6 +151,14 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
 - [ ] **Lista de empresas bloqueadas** (2026-11-29): plataformas de "treino de IA" e gig (Micro1, Mercor, Turing,
   Strider) publicam muitas vagas com títulos como "Fully Remote | Upto $85/hr". Termos de título não pegam bem;
   um bloqueio por empresa (por busca ou global) resolve. Ver `docs/research/termos-de-vagas.md`.
+- [ ] **Vagas de sites de carreira apagadas após 60 dias mesmo abertas** (2026-11-29): a regra "60 dias depois
+  de encontrada" vale para todas as fontes; num site de empresa a vaga pode seguir aberta, e na busca seguinte
+  volta como "Nova". Avaliar isentar fontes `alwaysCurrent` dessa regra (ficam só "30 dias sem aparecer").
+- [ ] **Empresas escolhidas pelo usuário** (2026-11-29): hoje a fonte "Sites das empresas" usa um catálogo fixo
+  (`companyBoards` em `contracts/sources.ts`, 14 empresas). Permitir colar o link do site de carreira
+  (Greenhouse/Lever/Ashby) de qualquer empresa — junto com a descoberta automática (etapa 4.5).
+- [ ] **Chave da Himalayas** (opcional, grátis em himalayas.app/signup/developer): sem chave os limites não são
+  publicados; com chave, 60 req/min. Configurar `HIMALAYAS_API_KEY` se aparecer erro 429 nas buscas.
 - [ ] ~~Descoberta automática de boards ATS~~ → **movida para o roadmap (etapa 4.5)**.
 - [ ] **Ingestão de alertas por e-mail** (LinkedIn, Gupy, Indeed, Glassdoor) — o único caminho limpo para
   LinkedIn e Gupy (ver `docs/research/fontes-de-vagas.md`, seção C). Desenho recomendado: filtro no Gmail →

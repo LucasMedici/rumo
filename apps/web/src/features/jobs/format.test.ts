@@ -5,6 +5,7 @@ import {
   formatSalary,
   isNewDiscovery,
   jobDateLabel,
+  viewAtSourceLabel,
 } from './format'
 
 // Intl uses a non-breaking space between the currency symbol and the amount.
@@ -112,5 +113,18 @@ describe('isNewDiscovery', () => {
       false,
     )
     expect(isNewDiscovery({ foundAt: '2026-11-29T23:00:05.000Z', inList: false }, null)).toBe(false)
+  })
+})
+
+describe('viewAtSourceLabel', () => {
+  it('uses the right preposition for each source', () => {
+    expect(viewAtSourceLabel({ key: 'github-issues', name: 'GitHub (vagas da comunidade)' })).toBe(
+      'ver no GitHub',
+    )
+    expect(viewAtSourceLabel({ key: 'himalayas', name: 'Himalayas' })).toBe('ver na Himalayas')
+    expect(viewAtSourceLabel({ key: 'remotive', name: 'Remotive' })).toBe('ver na Remotive')
+    expect(
+      viewAtSourceLabel({ key: 'company-boards', name: 'Sites de carreira das empresas' }),
+    ).toBe('ver no site da empresa')
   })
 })

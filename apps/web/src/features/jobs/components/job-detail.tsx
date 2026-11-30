@@ -15,6 +15,7 @@ import {
   meaningfulLocation,
   SENIORITY_LABELS,
   sourceLabel,
+  viewAtSourceLabel,
   WORK_MODE_LABELS,
 } from '../format'
 import { RemoveJobButton } from './remove-job-button'
@@ -95,7 +96,7 @@ export function JobDetail({ job, onRemoved }: Props) {
                   rel="noopener noreferrer"
                   className="text-foreground underline underline-offset-4"
                 >
-                  ver no {source.key === 'github-issues' ? 'GitHub' : source.name}
+                  {viewAtSourceLabel(source)}
                 </a>
               </span>
             ))}

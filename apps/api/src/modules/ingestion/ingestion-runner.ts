@@ -9,13 +9,32 @@ import {
   type RetentionCutoffs,
   retentionCutoffs,
 } from '../jobs/domain/retention.js'
-import { sourceJobSchema } from '../jobs/domain/source-job.js'
+import { type SourceJob, sourceJobSchema } from '../jobs/domain/source-job.js'
 import type { JobsService } from '../jobs/jobs.service.js'
+import {
+  type CompiledCriteria,
+  compileCriteria,
+  matchesCriteria,
+} from '../searches/domain/criteria.js'
+import type { RunnableSearch } from '../searches/searches.service.js'
 
 type Logger = Pick<Console, 'info' | 'warn' | 'error'>
-type FeedToRun = { id: string; sourceKey: string; config: unknown }
-type Outcome = 'created' | 'updated' | 'unchanged' | 'skipped'
 
+/** A batch ready to execute: the searches and the runs (sources) to fetch, in order. */
+export type BatchToRun = {
+  id: string
+  searches: RunnableSearch[]
+  runs: { id: string; sourceKey: string }[]
+}
+
+type Target = { id: string; criteria: CompiledCriteria }
+type Candidate = { posting: RawPosting; job: SourceJob; searchIds: string[]; hash: string }
+type RunState = { stats: IngestionStats; itemErrors: string[] }
+
+/** Postings are written in chunks: a few queries per chunk instead of several per posting. */
+const CHUNK_SIZE = 50
+/** How often the progress (stage, processed) is written while a run goes on. */
+const PROGRESS_INTERVAL_MS = 1_000
 /** How many item errors are kept in the run's `error` summary. */
 const MAX_ERRORS_IN_SUMMARY = 5
 
@@ -26,12 +45,15 @@ export const emptyStats = (): IngestionStats => ({
   unchanged: 0,
   failed: 0,
   skipped: 0,
+  filtered: 0,
 })
 
 /**
- * Executes feeds: fetch postings from the source, keep the raw payload, normalize, validate and
- * upsert the job (via the jobs module), then link it to the feed. Each posting is independent:
- * one bad posting is counted as failed without stopping the run. Every step is idempotent.
+ * Executes batches ("Buscar vagas"): each source is fetched once for every search that uses it;
+ * every posting is normalized, validated and checked against each search's criteria. Postings
+ * that match no search are not stored. Matching ones keep their raw payload, become jobs (via
+ * the jobs module) and are linked to the searches they match. One bad posting is counted as
+ * failed without stopping the run. Every step is idempotent.
  */
 export class IngestionRunner {
   constructor(
@@ -39,7 +61,7 @@ export class IngestionRunner {
       prisma: Prisma
       registry: SourceRegistry
       http: HttpClient
-      jobs: Pick<JobsService, 'upsertFromSource' | 'touchFromSource'>
+      jobs: Pick<JobsService, 'upsertFromSource' | 'findJobIdsBySource' | 'touchManyFromSource'>
       /** Without it, postings of any age are ingested. */
       retention?: RetentionPolicy
       logger?: Logger
@@ -50,123 +72,250 @@ export class IngestionRunner {
     return this.deps.logger ?? console
   }
 
-  /** Runs a feed to completion and records the outcome in `runId`. Never throws. */
-  async execute(runId: string, feed: FeedToRun): Promise<IngestionStats> {
+  /** Runs every source of the batch in order, then closes the batch. Never throws. */
+  async executeBatch(batch: BatchToRun): Promise<void> {
+    for (const run of batch.runs) {
+      const searches = batch.searches.filter((search) =>
+        search.sources.some((source) => source.key === run.sourceKey),
+      )
+      await this.executeRun(run.id, run.sourceKey, searches)
+    }
+    try {
+      await this.deps.prisma.searchBatch.update({
+        where: { id: batch.id },
+        data: { finishedAt: new Date() },
+      })
+    } catch (error) {
+      this.logger.error({ err: error, batchId: batch.id }, 'could not close the search batch')
+    }
+  }
+
+  /** Fetches one source for the given searches and records the outcome. Never throws. */
+  async executeRun(
+    runId: string,
+    sourceKey: string,
+    searches: RunnableSearch[],
+  ): Promise<IngestionStats> {
     const { prisma, registry, http } = this.deps
-    const stats = emptyStats()
-    const itemErrors: string[] = []
+    const state: RunState = { stats: emptyStats(), itemErrors: [] }
+    const progress = new Progress((data) =>
+      prisma.ingestionRun.update({ where: { id: runId }, data }),
+    )
     let fatal: string | null = null
-    const cutoffs = this.deps.retention ? retentionCutoffs(this.deps.retention, new Date()) : null
 
     try {
-      const adapter = registry.get(feed.sourceKey)
-      const config = adapter.configSchema.parse(feed.config)
+      await prisma.ingestionRun.update({
+        where: { id: runId },
+        data: { startedAt: new Date(), stage: 'Conectando…' },
+      })
+      const adapter = registry.get(sourceKey)
+      const targets = searches.map((search) => ({
+        id: search.id,
+        criteria: compileCriteria(search.criteria),
+      }))
+      const cutoffs = this.deps.retention ? retentionCutoffs(this.deps.retention, new Date()) : null
+      const query = {
+        terms: [...new Set(searches.flatMap((search) => search.criteria.includeTerms))],
+        options: searches.map((search) =>
+          adapter.optionsSchema.parse(
+            search.sources.find((source) => source.key === sourceKey)?.options ?? {},
+          ),
+        ),
+        postedAfter: cutoffs?.postedBefore ?? null,
+      }
 
-      for await (const posting of adapter.fetch(config, { http })) {
-        stats.fetched++
-        try {
-          stats[await this.ingestPosting(feed.id, adapter, posting, cutoffs)]++
-        } catch (error) {
-          stats.failed++
-          if (itemErrors.length < MAX_ERRORS_IN_SUMMARY) {
-            itemErrors.push(`${posting.externalId || '(no id)'}: ${describe(error)}`)
-          }
+      let chunk: RawPosting[] = []
+      const report = (stage: string) => progress.update({ stage })
+      for await (const posting of adapter.fetch(query, { http, report })) {
+        state.stats.fetched++
+        chunk.push(posting)
+        if (chunk.length >= CHUNK_SIZE) {
+          await this.processChunk(adapter, chunk, targets, cutoffs, state)
+          progress.update({ processed: state.stats.fetched })
+          chunk = []
         }
       }
+      if (chunk.length > 0) await this.processChunk(adapter, chunk, targets, cutoffs, state)
     } catch (error) {
       fatal = describe(error)
-      this.logger.error({ err: error, feedId: feed.id, runId }, 'ingestion run failed')
+      this.logger.error({ err: error, runId, sourceKey }, 'ingestion run failed')
     }
 
-    const everythingFailed = stats.fetched > 0 && stats.failed === stats.fetched
-    const status = fatal || everythingFailed ? 'failed' : 'succeeded'
-    const error =
-      fatal ?? (itemErrors.length > 0 ? `Failed items: ${itemErrors.join(' | ')}` : null)
-
+    const { stats, itemErrors } = state
+    const everythingFailed = stats.failed > 0 && stats.failed === stats.fetched
+    await progress.settle() // no late progress write after the final state
     await prisma.ingestionRun.update({
       where: { id: runId },
-      data: { status, finishedAt: new Date(), stats, error },
+      data: {
+        status: fatal || everythingFailed ? 'failed' : 'succeeded',
+        finishedAt: new Date(),
+        stage: null,
+        processed: stats.fetched,
+        stats,
+        error: fatal ?? (itemErrors.length > 0 ? `Failed items: ${itemErrors.join(' | ')}` : null),
+      },
     })
     return stats
   }
 
   /**
-   * Runs left as `running` by a previous process (crash/restart) will never finish: mark them as
-   * failed so they don't block the feed (only one running run per feed is allowed).
+   * Runs and batches left unfinished by a previous process (crash/restart) will never finish:
+   * close them so they don't block new searches (one batch in progress per user).
    */
   async recoverInterruptedRuns(): Promise<number> {
-    const { count } = await this.deps.prisma.ingestionRun.updateMany({
+    const { prisma } = this.deps
+    const now = new Date()
+    const { count } = await prisma.ingestionRun.updateMany({
       where: { status: 'running' },
       data: {
         status: 'failed',
-        finishedAt: new Date(),
+        finishedAt: now,
+        stage: null,
         error: 'Interrupted: the API restarted while this run was in progress',
       },
     })
+    await prisma.searchBatch.updateMany({ where: { finishedAt: null }, data: { finishedAt: now } })
     if (count > 0) this.logger.warn({ count }, 'marked interrupted ingestion runs as failed')
     return count
   }
 
-  private async ingestPosting(
-    feedId: string,
+  private async processChunk(
     adapter: JobSourceAdapter,
-    posting: RawPosting,
+    postings: RawPosting[],
+    targets: Target[],
     cutoffs: RetentionCutoffs | null,
-  ): Promise<Outcome> {
+    { stats, itemErrors }: RunState,
+  ): Promise<void> {
     const { prisma, jobs } = this.deps
-    if (!posting.externalId) throw new Error('posting without an id')
-
-    const where = {
-      sourceKey_externalId: { sourceKey: adapter.key, externalId: posting.externalId },
-    }
-    const payloadHash = hashPayload(adapter.normalizationVersion, posting.payload)
-    const previous = await prisma.rawJobPosting.findUnique({ where, select: { payloadHash: true } })
-
-    let jobId: string | null = null
-    let outcome: Outcome = 'unchanged'
-    let knownMissing = false
-
-    // Same payload as last time: just mark the job (and the payload) as still published.
-    if (previous?.payloadHash === payloadHash) {
-      jobId = await jobs.touchFromSource(adapter.key, posting.externalId)
-      if (jobId) {
-        await prisma.rawJobPosting.update({ where, data: { lastFetchedAt: new Date() } })
-      } else {
-        knownMissing = true
+    const fail = (posting: RawPosting, error: unknown) => {
+      stats.failed++
+      if (itemErrors.length < MAX_ERRORS_IN_SUMMARY) {
+        itemErrors.push(`${posting.externalId || '(no id)'}: ${describe(error)}`)
       }
     }
 
-    if (!jobId) {
-      const normalized = sourceJobSchema.parse(adapter.normalize(posting))
-
-      // Published too long ago: not worth storing, unless the job is already here (e.g. saved).
-      if (cutoffs && isTooOldToIngest(normalized.postedAt, cutoffs)) {
-        const exists =
-          !knownMissing && (await jobs.touchFromSource(adapter.key, posting.externalId)) !== null
-        if (!exists) return 'skipped'
+    // 1. Normalize and match, without touching the database.
+    const candidates: Candidate[] = []
+    for (const posting of postings) {
+      try {
+        if (!posting.externalId) throw new Error('posting without an id')
+        const job = sourceJobSchema.parse(adapter.normalize(posting))
+        const searchIds = targets
+          .filter((target) => matchesCriteria(job, target.criteria, adapter.homeCountry ?? null))
+          .map((target) => target.id)
+        if (searchIds.length === 0) {
+          stats.filtered++ // matches none of the searches: not stored
+          continue
+        }
+        const hash = hashPayload(adapter.normalizationVersion, posting.payload)
+        candidates.push({ posting, job, searchIds, hash })
+      } catch (error) {
+        fail(posting, error)
       }
+    }
+    if (candidates.length === 0) return
 
-      await prisma.rawJobPosting.upsert({
-        where,
-        create: {
-          sourceKey: adapter.key,
-          externalId: posting.externalId,
-          payload: posting.payload as object,
-          payloadHash,
-        },
-        update: { payload: posting.payload as object, payloadHash, lastFetchedAt: new Date() },
+    // 2. What is already stored, for the whole chunk.
+    const externalIds = candidates.map((candidate) => candidate.posting.externalId)
+    const [raws, jobIds] = await Promise.all([
+      prisma.rawJobPosting.findMany({
+        where: { sourceKey: adapter.key, externalId: { in: externalIds } },
+        select: { externalId: true, payloadHash: true },
+      }),
+      jobs.findJobIdsBySource(adapter.key, externalIds),
+    ])
+    const storedHash = new Map(raws.map((raw) => [raw.externalId, raw.payloadHash]))
+
+    // 3. New or changed postings are written one by one; unchanged ones in bulk.
+    const unchanged: string[] = []
+    const links = new Map<string, string[]>() // searchId → jobIds
+    for (const { posting, job, searchIds, hash } of candidates) {
+      const { externalId } = posting
+      try {
+        let jobId = jobIds.get(externalId)
+        // Published too long ago: not worth storing, unless the job is already here (e.g. saved).
+        if (!jobId && cutoffs && isTooOldToIngest(job.postedAt, cutoffs)) {
+          stats.skipped++
+          continue
+        }
+        if (jobId && storedHash.get(externalId) === hash) {
+          unchanged.push(externalId)
+          stats.unchanged++
+        } else {
+          await prisma.rawJobPosting.upsert({
+            where: { sourceKey_externalId: { sourceKey: adapter.key, externalId } },
+            create: {
+              sourceKey: adapter.key,
+              externalId,
+              payload: posting.payload as object,
+              payloadHash: hash,
+            },
+            update: {
+              payload: posting.payload as object,
+              payloadHash: hash,
+              lastFetchedAt: new Date(),
+            },
+          })
+          const result = await jobs.upsertFromSource(adapter.key, externalId, job)
+          jobId = result.jobId
+          stats[result.outcome]++
+        }
+        for (const searchId of searchIds)
+          links.set(searchId, [...(links.get(searchId) ?? []), jobId])
+      } catch (error) {
+        fail(posting, error)
+      }
+    }
+
+    const now = new Date()
+    if (unchanged.length > 0) {
+      await jobs.touchManyFromSource(adapter.key, unchanged)
+      await prisma.rawJobPosting.updateMany({
+        where: { sourceKey: adapter.key, externalId: { in: unchanged } },
+        data: { lastFetchedAt: now },
       })
-      const result = await jobs.upsertFromSource(adapter.key, posting.externalId, normalized)
-      jobId = result.jobId
-      outcome = result.outcome
     }
+    for (const [searchId, linkedJobIds] of links) {
+      await prisma.searchJob.createMany({
+        data: linkedJobIds.map((jobId) => ({ searchId, jobId })),
+        skipDuplicates: true,
+      })
+      await prisma.searchJob.updateMany({
+        where: { searchId, jobId: { in: linkedJobIds } },
+        data: { lastSeenAt: now },
+      })
+    }
+  }
+}
 
-    await prisma.feedJob.upsert({
-      where: { feedId_jobId: { feedId, jobId } },
-      create: { feedId, jobId },
-      update: { lastSeenAt: new Date() },
-    })
-    return outcome
+/**
+ * Writes the run's progress without slowing it down: a new stage is written right away, the
+ * processed counter at most once per second. Writes are serialized and their failures ignored
+ * (progress is cosmetic; the final state is written separately).
+ */
+class Progress {
+  private stage: string | undefined
+  private processed: number | undefined
+  private lastWrite = 0
+  private pending: Promise<unknown> = Promise.resolve()
+
+  constructor(
+    private readonly write: (data: { stage?: string; processed?: number }) => Promise<unknown>,
+  ) {}
+
+  update(change: { stage?: string; processed?: number }): void {
+    const stageChanged = change.stage !== undefined && change.stage !== this.stage
+    if (change.stage !== undefined) this.stage = change.stage
+    if (change.processed !== undefined) this.processed = change.processed
+    if (!stageChanged && Date.now() - this.lastWrite < PROGRESS_INTERVAL_MS) return
+
+    this.lastWrite = Date.now()
+    const data = { stage: this.stage, processed: this.processed }
+    this.pending = this.pending.then(() => this.write(data)).catch(() => {})
+  }
+
+  async settle(): Promise<void> {
+    await this.pending
   }
 }
 

@@ -1,42 +1,13 @@
 import { z } from 'zod'
+import { seniorities, workModes } from './jobs.ts'
 
-// ─── Remotive ────────────────────────────────────────────────────────────────────────────
+// ─── Sources ─────────────────────────────────────────────────────────────────────────────
 
-/** Remotive categories most relevant to tech careers (the API accepts any category slug). */
-export const remotiveCategories = [
-  'software-development',
-  'devops',
-  'data',
-  'artificial-intelligence',
-  'qa',
-  'product',
-  'design',
-  'project-management',
-] as const
+export const sourceKeys = ['remotive', 'github-issues'] as const
+export const sourceKeySchema = z.enum(sourceKeys)
+export type SourceKey = z.infer<typeof sourceKeySchema>
 
-export const remotiveConfigSchema = z
-  .object({
-    /** Matched by Remotive against title AND description (be specific: "node.js", not "node"). */
-    search: z.string().trim().min(2).max(100).optional(),
-    /** Category slug, e.g. "software-development". */
-    category: z
-      .string()
-      .trim()
-      .regex(/^[a-z0-9-]+$/)
-      .max(60)
-      .optional(),
-    /** Remotive ignores `limit`, so we cap the number of postings per run ourselves. */
-    maxResults: z.number().int().min(1).max(200).default(100),
-  })
-  .refine((config) => config.search || config.category, {
-    message: 'Inform a search term or a category',
-    path: ['search'],
-  })
-export type RemotiveConfig = z.infer<typeof remotiveConfigSchema>
-
-// ─── GitHub Issues (Brazilian community job boards) ──────────────────────────────────────
-
-/** Active community job repositories (checked 2026-11-27; stale repos left out). */
+/** Active Brazilian community job repositories (checked 2026-11-27; stale repos left out). */
 export const githubJobRepos = [
   'backend-br/vagas',
   'frontendbr/vagas',
@@ -44,96 +15,153 @@ export const githubJobRepos = [
   'dotnetdevbr/vagas',
 ] as const
 
-export const githubIssuesConfigSchema = z.object({
-  repo: z.enum(githubJobRepos),
-  /** GitHub labels that must ALL be present, e.g. ["Remoto", "Pleno"]. */
-  labels: z.array(z.string().trim().min(1).max(50)).max(5).default([]),
-  /** Kept when ANY keyword appears in the title, labels or text (case-insensitive). */
-  keywords: z.array(z.string().trim().min(2).max(50)).max(10).default([]),
-  maxResults: z.number().int().min(1).max(300).default(100),
+/** Remotive: no options (its API ignores search and category; the criteria filter the jobs). */
+export const remotiveOptionsSchema = z.object({})
+export type RemotiveOptions = z.infer<typeof remotiveOptionsSchema>
+
+export const githubIssuesOptionsSchema = z.object({
+  repos: z
+    .array(z.enum(githubJobRepos))
+    .min(1)
+    .max(githubJobRepos.length)
+    .default([...githubJobRepos]),
 })
-export type GithubIssuesConfig = z.infer<typeof githubIssuesConfigSchema>
+export type GithubIssuesOptions = z.infer<typeof githubIssuesOptionsSchema>
 
-// ─── Saved searches (feeds) ──────────────────────────────────────────────────────────────
-
-export const sourceKeys = ['remotive', 'github-issues'] as const
-export const sourceKeySchema = z.enum(sourceKeys)
-export type SourceKey = z.infer<typeof sourceKeySchema>
-
-const feedName = z.string().trim().min(2).max(80)
-
-/** POST /feeds — the config shape depends on the source. */
-export const createFeedSchema = z.discriminatedUnion('sourceKey', [
+/** A source a search looks in, with its own options. */
+export const searchSourceSchema = z.discriminatedUnion('key', [
+  z.object({ key: z.literal('remotive'), options: remotiveOptionsSchema.default({}) }),
   z.object({
-    sourceKey: z.literal('remotive'),
-    name: feedName,
-    config: remotiveConfigSchema,
-    enabled: z.boolean().default(true),
-  }),
-  z.object({
-    sourceKey: z.literal('github-issues'),
-    name: feedName,
-    config: githubIssuesConfigSchema,
-    enabled: z.boolean().default(true),
+    key: z.literal('github-issues'),
+    options: githubIssuesOptionsSchema.default({ repos: [...githubJobRepos] }),
   }),
 ])
-export type CreateFeedInput = z.infer<typeof createFeedSchema>
+export type SearchSource = z.infer<typeof searchSourceSchema>
 
-/** PATCH /feeds/:id — `config` is validated by the feed's source on the server. */
-export const updateFeedSchema = z
+// ─── Saved searches ──────────────────────────────────────────────────────────────────────
+
+/** Where the job is: in Brazil (on-site, hybrid or remote) or remote abroad accepting Brazil. */
+export const searchLocations = ['brazil', 'remote_international'] as const
+export type SearchLocation = (typeof searchLocations)[number]
+
+const term = z.string().trim().min(1).max(60)
+
+/**
+ * The same criteria for every source, applied by Rumo after normalization. Empty lists mean
+ * "any". Jobs whose seniority or work mode is unknown are kept (we can't tell).
+ */
+export const searchCriteriaSchema = z.object({
+  /** The title must contain ANY of these (accents, case and "(a)" endings ignored). */
+  includeTerms: z.array(term).max(40).default([]),
+  /** The title must contain NONE of these. */
+  excludeTerms: z.array(term).max(80).default([]),
+  seniorities: z.array(z.enum(seniorities)).max(seniorities.length).default([]),
+  locations: z.array(z.enum(searchLocations)).max(searchLocations.length).default([]),
+  workModes: z.array(z.enum(workModes)).max(workModes.length).default([]),
+})
+export type SearchCriteria = z.infer<typeof searchCriteriaSchema>
+
+const searchName = z.string().trim().min(2).max(80)
+const searchSources = z
+  .array(searchSourceSchema)
+  .min(1, 'Choose at least one source')
+  .max(sourceKeys.length)
+  .refine((sources) => new Set(sources.map((source) => source.key)).size === sources.length, {
+    message: 'Each source can appear only once',
+  })
+
+/** POST /searches */
+export const createSearchSchema = z.object({
+  name: searchName,
+  enabled: z.boolean().default(true),
+  criteria: searchCriteriaSchema,
+  sources: searchSources,
+})
+export type CreateSearchInput = z.input<typeof createSearchSchema>
+
+/** PATCH /searches/:id */
+export const updateSearchSchema = z
   .object({
-    name: feedName.optional(),
+    name: searchName.optional(),
     enabled: z.boolean().optional(),
-    config: z.record(z.string(), z.unknown()).optional(),
+    criteria: searchCriteriaSchema.optional(),
+    sources: searchSources.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, { message: 'Nothing to update' })
-export type UpdateFeedInput = z.infer<typeof updateFeedSchema>
+export type UpdateSearchInput = z.input<typeof updateSearchSchema>
 
-// ─── Ingestion runs ──────────────────────────────────────────────────────────────────────
+export const searchSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  enabled: z.boolean(),
+  criteria: searchCriteriaSchema,
+  sources: z.array(searchSourceSchema),
+  lastRunAt: z.iso.datetime().nullable(),
+  /** Jobs this search has found so far. */
+  jobCount: z.number().int().nonnegative(),
+  createdAt: z.iso.datetime(),
+})
+export type Search = z.infer<typeof searchSchema>
 
-export const ingestionRunStatusSchema = z.enum(['running', 'succeeded', 'failed'])
+export const searchListResponseSchema = z.object({ items: z.array(searchSchema) })
+export const searchIdParamsSchema = z.object({ id: z.uuid() })
+
+// ─── Runs ("Buscar vagas") ───────────────────────────────────────────────────────────────
+
+export const ingestionRunStatusSchema = z.enum(['running', 'succeeded', 'failed', 'skipped'])
+export type IngestionRunStatus = z.infer<typeof ingestionRunStatusSchema>
+
+const count = z.number().int().nonnegative()
 
 export const ingestionStatsSchema = z.object({
-  fetched: z.number().int().nonnegative(),
-  created: z.number().int().nonnegative(),
-  updated: z.number().int().nonnegative(),
-  unchanged: z.number().int().nonnegative(),
-  failed: z.number().int().nonnegative(),
-  /** Postings ignored because they were published too long ago (retention policy). */
-  skipped: z.number().int().nonnegative().default(0),
+  fetched: count,
+  created: count,
+  updated: count,
+  unchanged: count,
+  failed: count,
+  /** Ignored because they were published too long ago (retention policy). */
+  skipped: count.default(0),
+  /** Ignored because they matched none of the searches (not stored). */
+  filtered: count.default(0),
 })
 export type IngestionStats = z.infer<typeof ingestionStatsSchema>
 
+/** One source fetched within a batch. */
 export const ingestionRunSchema = z.object({
   id: z.uuid(),
-  feedId: z.uuid(),
+  sourceKey: z.string(),
+  sourceName: z.string(),
   status: ingestionRunStatusSchema,
+  /** What is happening now ("backend-br/vagas · página 2"); null when waiting or done. */
+  stage: z.string().nullable(),
+  /** Postings analyzed so far. */
+  processed: count,
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
+  /** Skipped runs: when the source can be fetched again. */
+  nextRunAt: z.iso.datetime().nullable(),
   stats: ingestionStatsSchema,
   error: z.string().nullable(),
 })
 export type IngestionRun = z.infer<typeof ingestionRunSchema>
 
-export const feedSchema = z.object({
+/** One click on "Buscar vagas": each source is fetched once for all the chosen searches. */
+export const searchBatchSchema = z.object({
   id: z.uuid(),
-  sourceKey: z.string(),
-  sourceName: z.string(),
-  name: z.string(),
-  config: z.record(z.string(), z.unknown()),
-  enabled: z.boolean(),
-  lastRunAt: z.iso.datetime().nullable(),
-  /** Earliest time a new run is allowed (source limits); null when it can run now. */
-  nextRunAt: z.iso.datetime().nullable(),
-  lastRun: ingestionRunSchema.nullable(),
-  /** Jobs this feed has found so far. */
-  jobCount: z.number().int().nonnegative(),
-  createdAt: z.iso.datetime(),
+  status: z.enum(['running', 'finished']),
+  searchIds: z.array(z.uuid()),
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().nullable(),
+  /** In execution order. */
+  runs: z.array(ingestionRunSchema),
 })
-export type Feed = z.infer<typeof feedSchema>
+export type SearchBatch = z.infer<typeof searchBatchSchema>
 
-export const feedListResponseSchema = z.object({ items: z.array(feedSchema) })
-export const runListResponseSchema = z.object({ items: z.array(ingestionRunSchema) })
+/** POST /searches/runs — without `searchIds`, runs every enabled search. */
+export const startSearchBatchSchema = z.object({
+  searchIds: z.array(z.uuid()).min(1).max(50).optional(),
+})
+export type StartSearchBatchInput = z.infer<typeof startSearchBatchSchema>
 
-export const feedIdParamsSchema = z.object({ id: z.uuid() })
-export const runParamsSchema = z.object({ id: z.uuid(), runId: z.uuid() })
+/** GET /searches/runs/latest */
+export const latestBatchResponseSchema = z.object({ batch: searchBatchSchema.nullable() })

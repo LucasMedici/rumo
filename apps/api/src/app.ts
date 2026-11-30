@@ -8,8 +8,9 @@ import {
 import type { Container } from './container.js'
 import { healthRoutes } from './modules/health/health.routes.js'
 import { identityRoutes } from './modules/identity/identity.routes.js'
-import { feedsRoutes } from './modules/ingestion/feeds.routes.js'
+import { searchRunsRoutes } from './modules/ingestion/search-runs.routes.js'
 import { jobsRoutes } from './modules/jobs/jobs.routes.js'
+import { searchesRoutes } from './modules/searches/searches.routes.js'
 import { storageRoutes } from './modules/storage/storage.routes.js'
 import { createRequireAuth } from './shared/auth.js'
 import { errorHandler } from './shared/error-handler.js'
@@ -57,12 +58,13 @@ export function buildApp(container: Container) {
     }),
   )
   app.register(
-    feedsRoutes({
-      feedsService: container.feedsService,
+    searchesRoutes({
+      searchesService: container.searchesService,
       usersService: container.usersService,
       requireAuth,
     }),
   )
+  app.register(searchRunsRoutes({ searchRunsService: container.searchRunsService, requireAuth }))
 
   app.register(storageRoutes({ storageService: container.storageService, requireAuth }))
 

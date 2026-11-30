@@ -1,4 +1,4 @@
-import { type RemotiveConfig, remotiveConfigSchema } from '@rumo/contracts'
+import { type RemotiveOptions, remotiveOptionsSchema } from '@rumo/contracts'
 import { z } from 'zod'
 import { cleanCompanyDisplayName } from '../../../jobs/domain/company-name.js'
 import { htmlToPlainText } from '../../../jobs/domain/html-to-text.js'
@@ -37,21 +37,19 @@ const EMPLOYMENT_TYPES: Record<string, NormalizedPosting['employmentType']> = {
  * "Remotive" as the source; fetch at most ~4 times a day (more than 2 requests/minute is blocked);
  * postings are published with a 24h delay; never resubmit them to third-party job sites.
  */
-export const remotiveAdapter: JobSourceAdapter<RemotiveConfig> = {
+export const remotiveAdapter: JobSourceAdapter<RemotiveOptions> = {
   key: 'remotive',
-  configSchema: remotiveConfigSchema,
-  // v2: salary only from the first sentence; "early career" → junior
-  normalizationVersion: 2,
+  optionsSchema: remotiveOptionsSchema,
+  // v3: more seniority variants (PL, SSR, Associate…)
+  normalizationVersion: 3,
   minIntervalMs: 6 * 60 * 60 * 1000,
 
-  async *fetch(config, { http }) {
-    const url = new URL(ENDPOINT)
-    if (config.search) url.searchParams.set('search', config.search)
-    if (config.category) url.searchParams.set('category', config.category)
-
-    // A single request returns every match (no pagination; `limit` is ignored by the API).
-    const { jobs } = responseSchema.parse(await http.getJson(url))
-    for (const job of jobs.slice(0, config.maxResults)) {
+  async *fetch(_query, { http, report }) {
+    // The API ignores `search` and `category` in practice (2026-11-29: same jobs either way), so
+    // one request for everything; each search's criteria filter the postings afterwards.
+    report('Baixando as vagas remotas da Remotive')
+    const { jobs } = responseSchema.parse(await http.getJson(new URL(ENDPOINT)))
+    for (const job of jobs) {
       const id = (job as { id?: unknown } | null)?.id
       yield { externalId: String(id ?? ''), payload: job }
     }

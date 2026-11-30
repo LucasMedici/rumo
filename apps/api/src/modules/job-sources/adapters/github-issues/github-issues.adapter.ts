@@ -1,4 +1,8 @@
-import { type GithubIssuesConfig, githubIssuesConfigSchema } from '@rumo/contracts'
+import {
+  type GithubIssuesOptions,
+  githubIssuesOptionsSchema,
+  githubJobRepos,
+} from '@rumo/contracts'
 import { z } from 'zod'
 import { cleanCompanyDisplayName } from '../../../jobs/domain/company-name.js'
 import { countryMentioned } from '../../../jobs/domain/location.js'
@@ -43,7 +47,7 @@ export function createGithubIssuesAdapter({
   token,
 }: {
   token?: string | undefined
-} = {}): JobSourceAdapter<GithubIssuesConfig> {
+} = {}): JobSourceAdapter<GithubIssuesOptions> {
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
@@ -52,35 +56,43 @@ export function createGithubIssuesAdapter({
 
   return {
     key: 'github-issues',
-    configSchema: githubIssuesConfigSchema,
-    // v2: salary only from the first sentence; "early career" → junior
-    normalizationVersion: 2,
+    optionsSchema: githubIssuesOptionsSchema,
+    // v3: more seniority variants (PL, SSR, Associate…)
+    normalizationVersion: 3,
     minIntervalMs: 60 * 60 * 1000,
+    homeCountry: 'BR', // Brazilian community boards: no country stated = Brazil
 
-    async *fetch(config, { http }) {
-      const keywords = config.keywords.map((keyword) => keyword.toLowerCase())
-      let yielded = 0
+    async *fetch(query, { http, report }) {
+      // Union of the repositories every search asked for, in a stable order.
+      const wanted = new Set(query.options.flatMap((options) => options.repos))
+      const repos = githubJobRepos.filter((repo) => wanted.has(repo))
 
-      for (let page = 1; page <= MAX_PAGES && yielded < config.maxResults; page++) {
-        const url = new URL(`${API}/repos/${config.repo}/issues`)
-        url.searchParams.set('state', 'open')
-        url.searchParams.set('sort', 'created')
-        url.searchParams.set('direction', 'desc')
-        url.searchParams.set('per_page', String(PER_PAGE))
-        url.searchParams.set('page', String(page))
-        if (config.labels.length > 0) url.searchParams.set('labels', config.labels.join(','))
+      for (const repo of repos) {
+        for (let page = 1; page <= MAX_PAGES; page++) {
+          report(page === 1 ? repo : `${repo} · página ${page}`)
+          const url = new URL(`${API}/repos/${repo}/issues`)
+          url.searchParams.set('state', 'open')
+          url.searchParams.set('sort', 'created')
+          url.searchParams.set('direction', 'desc')
+          url.searchParams.set('per_page', String(PER_PAGE))
+          url.searchParams.set('page', String(page))
 
-        const items = z.array(z.unknown()).parse(await http.getJson(url, { headers }))
-        for (const item of items) {
-          const issue = item as Partial<Issue> & { pull_request?: unknown; locked?: boolean }
-          if (issue.pull_request) continue // the issues endpoint also returns pull requests
-          // Locked issues are the repo's own notices ("Regras para divulgação de vagas"), not jobs.
-          if (issue.locked) continue
-          if (keywords.length > 0 && !matchesKeywords(issue, keywords)) continue
-          yield { externalId: `${config.repo}#${issue.number}`, payload: item }
-          if (++yielded >= config.maxResults) return
+          const items = z.array(z.unknown()).parse(await http.getJson(url, { headers }))
+          let reachedOldIssues = false
+          for (const item of items) {
+            const issue = item as Partial<Issue> & { pull_request?: unknown; locked?: boolean }
+            if (issue.pull_request) continue // the issues endpoint also returns pull requests
+            // Locked issues are the repo's own notices ("Regras para divulgação de vagas").
+            if (issue.locked) continue
+            // Newest first: once issues are older than the retention limit, the rest are too.
+            if (query.postedAfter && isBefore(issue.created_at, query.postedAfter)) {
+              reachedOldIssues = true
+              break
+            }
+            yield { externalId: `${repo}#${issue.number}`, payload: item }
+          }
+          if (reachedOldIssues || items.length < PER_PAGE) break // older issues or last page
         }
-        if (items.length < PER_PAGE) return // last page
       }
     },
 
@@ -127,15 +139,9 @@ export function createGithubIssuesAdapter({
   }
 }
 
-function matchesKeywords(issue: Partial<Issue>, keywords: string[]): boolean {
-  const haystack = [
-    issue.title ?? '',
-    issue.body ?? '',
-    ...labelNames({ labels: issue.labels ?? [] }),
-  ]
-    .join('\n')
-    .toLowerCase()
-  return keywords.some((keyword) => haystack.includes(keyword))
+function isBefore(value: string | undefined, limit: Date): boolean {
+  const date = value ? new Date(value) : null
+  return date !== null && !Number.isNaN(date.getTime()) && date < limit
 }
 
 /** "https://www.mimix-ai.xyz" → "mimix-ai.xyz" (better than no company at all). */

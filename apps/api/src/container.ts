@@ -4,13 +4,14 @@ import type { TokenVerifier } from './infra/auth/token-verifier.js'
 import { createHttpClient } from './infra/http/http-client.js'
 import { createPrisma, type Prisma } from './infra/prisma.js'
 import { UsersService } from './modules/identity/users.service.js'
-import { FeedsService } from './modules/ingestion/feeds.service.js'
 import { IngestionRunner } from './modules/ingestion/ingestion-runner.js'
 import { RetentionService } from './modules/ingestion/retention.service.js'
+import { SearchRunsService } from './modules/ingestion/search-runs.service.js'
 import { createGithubIssuesAdapter } from './modules/job-sources/adapters/github-issues/github-issues.adapter.js'
 import { remotiveAdapter } from './modules/job-sources/adapters/remotive/remotive.adapter.js'
 import { createSourceRegistry } from './modules/job-sources/core/registry.js'
 import { JobsService } from './modules/jobs/jobs.service.js'
+import { SearchesService } from './modules/searches/searches.service.js'
 import { StorageService } from './modules/storage/storage.service.js'
 
 export type Container = {
@@ -19,7 +20,8 @@ export type Container = {
   tokenVerifier: TokenVerifier
   usersService: UsersService
   jobsService: JobsService
-  feedsService: FeedsService
+  searchesService: SearchesService
+  searchRunsService: SearchRunsService
   ingestionRunner: IngestionRunner
   storageService: StorageService
   dispose(): Promise<void>
@@ -42,6 +44,7 @@ export function createContainer(env: Env): Container {
     maxAgeDays: env.RETENTION_MAX_AGE_DAYS,
   }
   const retention = new RetentionService({ prisma, jobs: jobsService, policy: retentionPolicy })
+  const searchesService = new SearchesService({ prisma, registry })
   const ingestionRunner = new IngestionRunner({
     prisma,
     registry,
@@ -56,7 +59,14 @@ export function createContainer(env: Env): Container {
     tokenVerifier: SupabaseTokenVerifier.forProject(env.SUPABASE_URL),
     usersService: new UsersService(prisma),
     jobsService,
-    feedsService: new FeedsService({ prisma, registry, runner: ingestionRunner, retention }),
+    searchesService,
+    searchRunsService: new SearchRunsService({
+      prisma,
+      registry,
+      searches: searchesService,
+      runner: ingestionRunner,
+      retention,
+    }),
     ingestionRunner,
     storageService: new StorageService({
       prisma,

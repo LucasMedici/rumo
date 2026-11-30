@@ -1,8 +1,8 @@
-import { githubIssuesConfigSchema } from '@rumo/contracts'
+import { type GithubIssuesOptions, githubIssuesOptionsSchema } from '@rumo/contracts'
 import { describe, expect, it, vi } from 'vitest'
 import type { HttpClient } from '../../../../infra/http/http-client.js'
 import { sourceJobSchema } from '../../../jobs/domain/source-job.js'
-import type { RawPosting } from '../../core/adapter.js'
+import type { FetchQuery, RawPosting } from '../../core/adapter.js'
 import fixture from './__fixtures__/backend-br-issues.json' with { type: 'json' }
 import { createGithubIssuesAdapter, UNKNOWN_COMPANY } from './github-issues.adapter.js'
 
@@ -21,14 +21,24 @@ async function collect(iterable: AsyncIterable<RawPosting>) {
   return items
 }
 
-const config = (overrides: object = {}) =>
-  githubIssuesConfigSchema.parse({ repo: 'backend-br/vagas', ...overrides })
+const noReport = () => {}
+const query = (
+  overrides: { repos?: string[][]; postedAfter?: Date | null } = {},
+): FetchQuery<GithubIssuesOptions> => ({
+  terms: [],
+  options: (overrides.repos ?? [['backend-br/vagas']]).map((repos) =>
+    githubIssuesOptionsSchema.parse({ repos }),
+  ),
+  postedAfter: overrides.postedAfter ?? null,
+})
+const fetchAll = (q: FetchQuery<GithubIssuesOptions>, http: HttpClient, report = noReport) =>
+  collect(adapter.fetch(q, { http, report }))
 
 describe('github issues adapter: fetch', () => {
   it('lists open issues of the repo, newest first, with the GitHub API headers', async () => {
     const { http, getJson } = httpReturning(fixture)
 
-    const postings = await collect(adapter.fetch(config({ labels: ['Remoto'] }), { http }))
+    const postings = await fetchAll(query(), http)
 
     const [url, init] = getJson.mock.calls[0] ?? []
     const parsed = new URL(String(url))
@@ -37,7 +47,6 @@ describe('github issues adapter: fetch', () => {
       state: 'open',
       sort: 'created',
       direction: 'desc',
-      labels: 'Remoto',
     })
     expect(init?.headers?.Accept).toBe('application/vnd.github+json')
     expect(init?.headers?.Authorization).toBeUndefined()
@@ -49,28 +58,60 @@ describe('github issues adapter: fetch', () => {
   it('sends the token when configured', async () => {
     const { http, getJson } = httpReturning([])
 
-    await collect(createGithubIssuesAdapter({ token: 'ghp_test' }).fetch(config(), { http }))
+    await collect(
+      createGithubIssuesAdapter({ token: 'ghp_test' }).fetch(query(), { http, report: noReport }),
+    )
 
     expect(getJson.mock.calls[0]?.[1]?.headers?.Authorization).toBe('Bearer ghp_test')
   })
 
-  it('filters by keywords in title, labels or body (any keyword)', async () => {
-    const { http } = httpReturning(fixture)
+  it('fetches the union of the repositories of every search, once each', async () => {
+    const { http, getJson } = httpReturning([], [])
 
-    const postings = await collect(adapter.fetch(config({ keywords: ['Node.js'] }), { http }))
+    await fetchAll(
+      query({ repos: [['backend-br/vagas'], ['dotnetdevbr/vagas', 'backend-br/vagas']] }),
+      http,
+    )
 
-    expect(postings.length).toBeGreaterThan(0)
-    expect(postings.length).toBeLessThan(fixture.length)
+    expect(getJson.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+      '/repos/backend-br/vagas/issues',
+      '/repos/dotnetdevbr/vagas/issues',
+    ])
   })
 
-  it('skips pull requests and stops at maxResults', async () => {
+  it('reports what it is fetching (progress panel)', async () => {
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({ ...fixture[0], number: 1000 + i }))
+    const { http } = httpReturning(fullPage, [])
+    const report = vi.fn()
+
+    await fetchAll(query(), http, report)
+
+    expect(report.mock.calls.map(([stage]) => stage)).toEqual([
+      'backend-br/vagas',
+      'backend-br/vagas · página 2',
+    ])
+  })
+
+  it('stops at issues older than the retention limit (newest first)', async () => {
+    const { http, getJson } = httpReturning(fixture, fixture)
+
+    const postings = await fetchAll(query({ postedAfter: new Date('2026-11-01T00:00:00Z') }), http)
+
+    expect(postings.map((p) => p.externalId)).toEqual([
+      'backend-br/vagas#12495',
+      'backend-br/vagas#12494',
+    ])
+    expect(getJson).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips pull requests', async () => {
     const pr = { ...fixture[0], number: 1, pull_request: { url: 'x' } }
     const { http } = httpReturning([pr, ...fixture])
 
-    const postings = await collect(adapter.fetch(config({ maxResults: 2 }), { http }))
+    const postings = await fetchAll(query(), http)
 
     expect(postings.map((p) => p.externalId)).not.toContain('backend-br/vagas#1')
-    expect(postings).toHaveLength(2)
+    expect(postings).toHaveLength(fixture.length)
   })
 
   it('skips locked issues (repository notices such as the posting rules)', async () => {
@@ -84,7 +125,7 @@ describe('github issues adapter: fetch', () => {
     }
     const { http } = httpReturning([rules, ...fixture])
 
-    const postings = await collect(adapter.fetch(config(), { http }))
+    const postings = await fetchAll(query(), http)
 
     expect(postings.map((p) => p.externalId)).not.toContain('backend-br/vagas#11027')
     expect(postings).toHaveLength(fixture.length)
@@ -94,7 +135,7 @@ describe('github issues adapter: fetch', () => {
     const fullPage = Array.from({ length: 100 }, (_, i) => ({ ...fixture[0], number: 1000 + i }))
     const { http, getJson } = httpReturning(fullPage, fixture)
 
-    const postings = await collect(adapter.fetch(config({ maxResults: 300 }), { http }))
+    const postings = await fetchAll(query(), http)
 
     expect(getJson).toHaveBeenCalledTimes(2)
     expect(new URL(String(getJson.mock.calls[1]?.[0])).searchParams.get('page')).toBe('2')

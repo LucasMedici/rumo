@@ -71,15 +71,15 @@ export class JobsService {
   }
 
   /**
-   * Jobs found by the user's saved searches ("Descobrir"), newest first. Saved ones stay in the
-   * list, flagged with `inList`.
+   * Jobs found by the user's active saved searches ("Descobrir"), newest first. Pausing a search
+   * hides its jobs here (nothing is deleted). Saved ones stay in the list, flagged with `inList`.
    */
   async discoverForUser(
     userId: string,
     { limit, cursor }: ListJobsQuery,
   ): Promise<JobListResponse> {
     const rows = await this.prisma.job.findMany({
-      where: { feeds: { some: { feed: { userId } } } },
+      where: { searches: { some: { search: { userId, enabled: true } } } },
       orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
@@ -214,29 +214,31 @@ export class JobsService {
     }
   }
 
-  /**
-   * Marks a posting (and its job) as still published, without touching its content.
-   * Returns the job id, or null when the posting was never turned into a job.
-   */
-  async touchFromSource(sourceKey: string, externalId: string): Promise<string | null> {
-    const listing = await this.prisma.jobListing.findUnique({
-      where: { sourceKey_externalId: { sourceKey, externalId } },
-      select: { jobId: true },
+  /** The jobs behind postings already turned into jobs: externalId → jobId. */
+  async findJobIdsBySource(sourceKey: string, externalIds: string[]): Promise<Map<string, string>> {
+    if (externalIds.length === 0) return new Map()
+    const listings = await this.prisma.jobListing.findMany({
+      where: { sourceKey, externalId: { in: externalIds } },
+      select: { externalId: true, jobId: true },
     })
-    if (!listing) return null
+    return new Map(listings.map((listing) => [listing.externalId, listing.jobId]))
+  }
 
+  /**
+   * Marks postings (and their jobs) as still published, without touching their content.
+   * Two statements for the whole batch, however many postings.
+   */
+  async touchManyFromSource(sourceKey: string, externalIds: string[]): Promise<void> {
+    if (externalIds.length === 0) return
     const now = new Date()
+    const listings = { sourceKey, externalId: { in: externalIds } }
     await this.prisma.$transaction([
-      this.prisma.jobListing.update({
-        where: { sourceKey_externalId: { sourceKey, externalId } },
-        data: { lastSeenAt: now },
-      }),
-      this.prisma.job.update({
-        where: { id: listing.jobId },
+      this.prisma.jobListing.updateMany({ where: listings, data: { lastSeenAt: now } }),
+      this.prisma.job.updateMany({
+        where: { listings: { some: listings } },
         data: { lastSeenAt: now, status: 'open', closedAt: null },
       }),
     ])
-    return listing.jobId
   }
 
   /** Jobs without interaction that the retention policy removes. */

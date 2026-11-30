@@ -140,12 +140,14 @@ export function sourceLabel(source: { key: string; name: string }): string {
   return `via ${source.name}`
 }
 
-/** "Nova" while a discovered job is recent and not saved yet. */
+/**
+ * "Nova": found by the latest "Buscar vagas" (on or after it started) and not saved yet.
+ * Jobs an earlier search had already found are not new, even if a later one finds them again.
+ */
 export function isNewDiscovery(
   job: Pick<JobSummary, 'foundAt' | 'inList'>,
-  now = new Date(),
-  days = 3,
+  latestSearchStartedAt: string | null | undefined,
 ): boolean {
-  if (job.inList || !job.foundAt) return false
-  return now.getTime() - new Date(job.foundAt).getTime() < days * 86_400_000
+  if (job.inList || !job.foundAt || !latestSearchStartedAt) return false
+  return new Date(job.foundAt).getTime() >= new Date(latestSearchStartedAt).getTime()
 }

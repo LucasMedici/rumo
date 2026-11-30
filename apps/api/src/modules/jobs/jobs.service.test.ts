@@ -45,7 +45,7 @@ function jobRow(overrides: Record<string, unknown> = {}) {
     /** The user's list entry (present = in "Minhas vagas"). */
     users: [{ createdAt: NOW }] as { createdAt: Date }[],
     /** First time the user's searches found it (empty = never). */
-    feeds: [] as { firstSeenAt: Date }[],
+    searches: [] as { firstSeenAt: Date }[],
     ...overrides,
   }
 }
@@ -241,7 +241,7 @@ describe('access rule', () => {
           id: JOB_ID,
           OR: [
             { users: { some: { userId: USER_ID } } },
-            { feeds: { some: { feed: { userId: USER_ID } } } },
+            { searches: { some: { search: { userId: USER_ID } } } },
           ],
         },
       }),
@@ -250,7 +250,7 @@ describe('access rule', () => {
 
   it('a discovered job (not saved) is not in the list but has foundAt', async () => {
     const found = new Date('2026-11-27T10:00:00Z')
-    db.job.findFirst.mockResolvedValue(jobRow({ users: [], feeds: [{ firstSeenAt: found }] }))
+    db.job.findFirst.mockResolvedValue(jobRow({ users: [], searches: [{ firstSeenAt: found }] }))
 
     const job = await service.getForUser(USER_ID, JOB_ID)
 
@@ -265,7 +265,7 @@ describe('discoverForUser', () => {
     '019abc12-0000-7000-8000-000000000001',
   ]
 
-  it('lists jobs found by the user searches, newest first, with a cursor', async () => {
+  it('lists jobs found by the user active searches, newest first, with a cursor', async () => {
     db.job.findMany.mockResolvedValue(ids.map((id) => jobRow({ id, users: [] })))
 
     const page = await service.discoverForUser(USER_ID, { limit: 2 })
@@ -275,7 +275,7 @@ describe('discoverForUser', () => {
     expect(page.nextCursor).toBe(ids[1])
     expect(db.job.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { feeds: { some: { feed: { userId: USER_ID } } } },
+        where: { searches: { some: { search: { userId: USER_ID, enabled: true } } } },
         orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
         take: 3,
       }),

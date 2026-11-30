@@ -12,8 +12,8 @@ export function jobInclude(userId: string) {
     company: true,
     listings: { include: { source: true }, orderBy: { firstSeenAt: 'asc' } },
     users: { where: { userId }, select: { createdAt: true } },
-    feeds: {
-      where: { feed: { userId } },
+    searches: {
+      where: { search: { userId } },
       select: { firstSeenAt: true },
       orderBy: { firstSeenAt: 'asc' },
       take: 1,
@@ -26,7 +26,7 @@ export type JobRow = PrismaTypes.JobGetPayload<{ include: ReturnType<typeof jobI
 /** Jobs a user can see: in their list, or found by one of their saved searches. */
 export function accessibleBy(userId: string) {
   return {
-    OR: [{ users: { some: { userId } } }, { feeds: { some: { feed: { userId } } } }],
+    OR: [{ users: { some: { userId } } }, { searches: { some: { search: { userId } } } }],
   } satisfies PrismaTypes.JobWhereInput
 }
 
@@ -53,7 +53,7 @@ export function toJobSummary(job: JobRow): JobSummary {
     status: job.status,
     inList: Boolean(listEntry),
     addedAt: listEntry?.createdAt.toISOString() ?? null,
-    foundAt: job.feeds[0]?.firstSeenAt.toISOString() ?? null,
+    foundAt: job.searches[0]?.firstSeenAt.toISOString() ?? null,
     sources: job.listings.map((listing) => ({
       key: listing.source.key,
       name: listing.source.name,

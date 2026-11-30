@@ -37,6 +37,27 @@ describe('inferSeniority', () => {
   })
 })
 
+describe('inferSeniority: variants seen in 2026 postings (docs/research/termos-de-vagas.md)', () => {
+  it.each([
+    ['SOFTWARE ENGINEER GO PL', 'mid'],
+    ['PL Software Engineer', 'mid'],
+    ['Desarrollador Backend SSR', 'mid'],
+    ['Backend Developer Semi Senior', 'mid'],
+    ['Mid-level Software Engineer', 'mid'],
+    ['Associate Forward Deployed Engineer', 'junior'],
+    ['Software Engineer, New Grad', 'junior'],
+    ['Pessoa Desenvolvedora Fullstack - Especialista I', 'staff'],
+    ['Sr. Backend Engineer (Node/TypeScript)', 'senior'],
+  ] as const)('%s → %s', (title, expected) => {
+    expect(inferSeniority(title)).toBe(expected)
+  })
+
+  it('does not read PL/SQL as a level', () => {
+    expect(inferSeniority('Desenvolvedor PL/SQL')).toBeNull()
+    expect(inferSeniority('Analista PL / SQL Oracle')).toBeNull()
+  })
+})
+
 describe('countryFromLocation', () => {
   it.each([
     ['USA', 'US'],

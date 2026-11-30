@@ -10,9 +10,15 @@ const RULES: [RegExp, Seniority][] = [
   [/\b(principal)\b/i, 'principal'],
   [/\b(staff|especialista)\b/i, 'staff'],
   [/\b(tech lead|technical lead|team lead|lead|l[ií]der t[eé]cnic[oa])\b/i, 'lead'],
+  // "Semi Senior"/"SSR" (Spanish-speaking LATAM) is mid-level. Checked before "senior".
+  [/\b(semi[- ]?s[eê]nior|ssr)\b/i, 'mid'],
   [/\b(senior|s[eê]nior|sr\.?)(?=\W|$)/i, 'senior'],
-  [/\b(mid[- ]?level|mid|pleno|intermediate)\b/i, 'mid'],
-  [/\b(junior|j[uú]nior|jr\.?|entry[- ]level|early[- ]career|graduate)(?=\W|$)/i, 'junior'],
+  // "PL" alone ("SOFTWARE ENGINEER GO PL"), never "PL/SQL".
+  [/\b(mid[- ]?level|mid|pleno|intermediate|pl)\b(?!\s?\/\s?sql)/i, 'mid'],
+  [
+    /\b(junior|j[uú]nior|jr\.?|entry[- ]level|early[- ]career|graduate|new grad|associate)(?=\W|$)/i,
+    'junior',
+  ],
 ]
 
 /** Infers seniority from a job title; null when the title doesn't say. */

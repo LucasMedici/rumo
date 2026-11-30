@@ -27,7 +27,8 @@ model User {
 
   jobs             UserJob[]
   importedListings JobListing[]
-  feeds            SourceFeed[]
+  searches         Search[]
+  searchBatches    SearchBatch[]
 
   @@map("users")
 }
@@ -134,7 +135,7 @@ model Job {
   company  Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
   listings JobListing[]
   users    UserJob[]
-  feeds    FeedJob[]
+  searches SearchJob[]
 
   @@index([companyId])
   @@map("jobs")
@@ -150,7 +151,7 @@ model JobSource {
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   listings    JobListing[]
-  feeds       SourceFeed[]
+  runs        IngestionRun[]
   rawPostings RawJobPosting[]
 
   @@map("job_sources")
@@ -205,53 +206,78 @@ model UserJob {
   @@map("user_jobs")
 }
 
-// ─── Ingestion (automatic sources) ───────────────────────────────────────────────────────
+// ─── Searches and ingestion ──────────────────────────────────────────────────────────────
 
-/// A saved search on a source, owned by a user (e.g. "Remotive · software · node").
-model SourceFeed {
+/// A saved search of a user: common criteria + the sources to look in (e.g. "Backend Node · BR").
+model Search {
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  sourceKey String    @map("source_key")
   name      String
-  /// Source-specific settings, validated by the source adapter's schema.
-  config    Json
+  /// { includeTerms, excludeTerms, seniorities, locations, workModes } (contracts: searchCriteriaSchema)
+  criteria  Json
+  /// [{ key, options? }]: where to look; options are validated by each source's adapter
+  sources   Json
   enabled   Boolean   @default(true)
   lastRunAt DateTime? @map("last_run_at") @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  source JobSource      @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
-  runs   IngestionRun[]
-  jobs   FeedJob[]
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs SearchJob[]
 
   @@index([userId])
-  @@map("source_feeds")
+  @@map("searches")
+}
+
+/// One click on "Buscar vagas": runs the chosen searches, fetching each source once.
+model SearchBatch {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  searchIds  String[]  @map("search_ids") @db.Uuid
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  runs IngestionRun[]
+
+  @@index([userId, startedAt(sort: Desc)])
+  @@map("search_batches")
 }
 
 enum IngestionRunStatus {
   running
   succeeded
   failed
+  /// Not run: the source's limits don't allow a new fetch yet (see `nextRunAt`)
+  skipped
 
   @@map("ingestion_run_status")
 }
 
-/// One execution of a feed: what was fetched and what happened to it.
+/// One source fetched within a batch: progress while running, outcome when finished.
 model IngestionRun {
   id         String             @id @default(uuid(7)) @db.Uuid
-  feedId     String             @map("feed_id") @db.Uuid
+  batchId    String             @map("batch_id") @db.Uuid
+  sourceKey  String             @map("source_key")
   status     IngestionRunStatus @default(running)
+  /// What is happening now, shown in the progress panel ("backend-br/vagas · página 2")
+  stage      String?
+  /// Postings analyzed so far
+  processed  Int                @default(0)
+  /// For skipped runs: when the source can be fetched again
+  nextRunAt  DateTime?          @map("next_run_at") @db.Timestamptz(6)
   startedAt  DateTime           @default(now()) @map("started_at") @db.Timestamptz(6)
   finishedAt DateTime?          @map("finished_at") @db.Timestamptz(6)
-  /// { fetched, created, updated, unchanged, failed }
+  /// { fetched, created, updated, unchanged, failed, skipped, filtered }
   stats      Json               @default("{}")
   /// Summary of the failure (whole run) or of the first item errors.
   error      String?
 
-  feed SourceFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  batch  SearchBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  source JobSource   @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
 
-  @@index([feedId, startedAt(sort: Desc)])
+  @@index([batchId])
+  @@index([sourceKey, startedAt(sort: Desc)])
   @@map("ingestion_runs")
 }
 
@@ -273,17 +299,17 @@ model RawJobPosting {
   @@map("raw_job_postings")
 }
 
-/// Which jobs each feed found (drives the user's "new jobs" list).
-model FeedJob {
-  feedId      String   @map("feed_id") @db.Uuid
+/// Which jobs each search found (drives "Descobrir").
+model SearchJob {
+  searchId    String   @map("search_id") @db.Uuid
   jobId       String   @map("job_id") @db.Uuid
   firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
   lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
 
-  feed SourceFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
-  job  Job        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  search Search @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  job    Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
-  @@id([feedId, jobId])
+  @@id([searchId, jobId])
   @@index([jobId])
-  @@map("feed_jobs")
+  @@map("search_jobs")
 }

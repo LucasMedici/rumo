@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatLocation, formatRelativeDate, formatSalary, jobDateLabel } from './format'
+import {
+  formatLocation,
+  formatRelativeDate,
+  formatSalary,
+  isNewDiscovery,
+  jobDateLabel,
+} from './format'
 
 // Intl uses a non-breaking space between the currency symbol and the amount.
 const normalize = (value: string) => value.replace(/\s/g, ' ')
@@ -86,5 +92,25 @@ describe('jobDateLabel', () => {
 
   it('returns null without dates', () => {
     expect(jobDateLabel({ addedAt: null, foundAt: null }, now)).toBeNull()
+  })
+})
+
+describe('isNewDiscovery', () => {
+  const lastSearch = '2026-11-29T23:00:00.000Z'
+
+  it('is new when found by the latest search and not saved', () => {
+    expect(isNewDiscovery({ foundAt: '2026-11-29T23:00:05.000Z', inList: false }, lastSearch)).toBe(
+      true,
+    )
+  })
+
+  it('is not new when an earlier search had found it, when saved, or without searches', () => {
+    expect(isNewDiscovery({ foundAt: '2026-11-27T10:00:00.000Z', inList: false }, lastSearch)).toBe(
+      false,
+    )
+    expect(isNewDiscovery({ foundAt: '2026-11-29T23:00:05.000Z', inList: true }, lastSearch)).toBe(
+      false,
+    )
+    expect(isNewDiscovery({ foundAt: '2026-11-29T23:00:05.000Z', inList: false }, null)).toBe(false)
   })
 })

@@ -15,43 +15,35 @@ async function collect(iterable: AsyncIterable<RawPosting>) {
   return items
 }
 
-const config = remotiveAdapter.configSchema.parse({
-  search: 'node.js',
-  category: 'software-development',
-})
+const query = { terms: ['node.js'], options: [{}], postedAfter: null }
+const fetchAll = (http: HttpClient, report: (stage: string) => void = () => {}) =>
+  collect(remotiveAdapter.fetch(query, { http, report }))
 
 describe('remotive adapter: fetch', () => {
-  it('calls the official endpoint with search and category', async () => {
+  it('makes one request to the official endpoint for every search (filters ignored by the API)', async () => {
     const { http, getJson } = httpReturning(fixture)
+    const report = vi.fn()
 
-    await collect(remotiveAdapter.fetch(config, { http }))
+    await fetchAll(http, report)
 
+    expect(getJson).toHaveBeenCalledOnce()
     const url = new URL(String(getJson.mock.calls[0]?.[0]))
     expect(url.origin + url.pathname).toBe('https://remotive.com/api/remote-jobs')
-    expect(url.searchParams.get('search')).toBe('node.js')
-    expect(url.searchParams.get('category')).toBe('software-development')
+    expect(report).toHaveBeenCalledWith('Baixando as vagas remotas da Remotive')
   })
 
   it('yields every posting with its Remotive id', async () => {
     const { http } = httpReturning(fixture)
 
-    const postings = await collect(remotiveAdapter.fetch(config, { http }))
+    const postings = await fetchAll(http)
 
     expect(postings.map((p) => p.externalId)).toEqual(['2091179', '2091177', '2091165', '2091137'])
-  })
-
-  it('caps results with maxResults (the API ignores `limit`)', async () => {
-    const { http } = httpReturning(fixture)
-
-    const postings = await collect(remotiveAdapter.fetch({ ...config, maxResults: 2 }, { http }))
-
-    expect(postings).toHaveLength(2)
   })
 
   it('fails loudly on an unexpected response shape', async () => {
     const { http } = httpReturning({ error: 'blocked' })
 
-    await expect(collect(remotiveAdapter.fetch(config, { http }))).rejects.toThrow()
+    await expect(fetchAll(http)).rejects.toThrow()
   })
 })
 

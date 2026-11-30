@@ -16,16 +16,21 @@ import {
 } from '@/features/jobs/format'
 import { cn } from '@/lib/utils'
 
-type Props = { job: JobSummary; selected: boolean; now: Date }
+type Props = {
+  job: JobSummary
+  selected: boolean
+  /** When the latest "Buscar vagas" started: jobs found since then are "Nova". */
+  newSince: string | null
+}
 
 /**
  * Compact, selectable job card. The whole card is a link (stretched over the card), and the
  * quick-save button sits above it — never nested inside the link (invalid HTML, confusing for
  * screen readers).
  */
-export function DiscoverItem({ job, selected, now }: Props) {
+export function DiscoverItem({ job, selected, newSince }: Props) {
   const location = formatLocation(job)
-  const isNew = isNewDiscovery(job, now)
+  const isNew = isNewDiscovery(job, newSince)
   const sources = job.sources.filter((source) => source.key !== 'manual')
 
   return (

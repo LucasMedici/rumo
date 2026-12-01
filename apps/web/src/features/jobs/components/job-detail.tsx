@@ -20,6 +20,7 @@ import {
   WORK_MODE_LABELS,
 } from '../format'
 import { RemoveJobButton } from './remove-job-button'
+import { TrackingPanel } from './tracking-panel'
 
 type Props = {
   job: JobDetailData
@@ -109,6 +110,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
           </p>
         ) : null}
       </header>
+
+      <TrackingPanel job={job} />
 
       {facts.length > 0 ? (
         <Card>

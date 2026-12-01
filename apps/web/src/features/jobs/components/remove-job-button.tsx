@@ -43,8 +43,8 @@ export function RemoveJobButton({ jobId, jobTitle, onRemoved }: Props) {
         <AlertDialogHeader>
           <AlertDialogTitle>Remover vaga da sua lista?</AlertDialogTitle>
           <AlertDialogDescription>
-            “{jobTitle}” deixa de aparecer em Minhas vagas. Se uma busca sua a encontrou, ela
-            continua em Descobrir.
+            “{jobTitle}” sai de Minhas vagas e o acompanhamento dela (status, anotações e histórico)
+            é apagado. Se uma busca sua a encontrou, ela continua em Descobrir.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {removeJob.isError ? (

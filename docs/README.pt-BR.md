@@ -106,7 +106,7 @@ rumo/
 - [x] Busca em várias fontes com um clique, controle de armazenamento e retenção, Himalayas e ATS das empresas (Greenhouse, Lever, Ashby)
 - [x] Busca e filtros
 - [ ] Deduplicação entre fontes
-- [ ] Favoritos e acompanhamento de candidaturas
+- [x] Favoritos e acompanhamento de candidaturas
 - [ ] Perfil profissional e taxonomia de skills
 - [ ] Job Quality Score
 - [ ] Candidate Match Score

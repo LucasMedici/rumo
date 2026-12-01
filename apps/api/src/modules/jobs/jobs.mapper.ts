@@ -11,7 +11,20 @@ export function jobInclude(userId: string) {
   return {
     company: true,
     listings: { include: { source: true }, orderBy: { firstSeenAt: 'asc' } },
-    users: { where: { userId }, select: { createdAt: true } },
+    users: {
+      where: { userId },
+      select: {
+        createdAt: true,
+        status: true,
+        statusChangedAt: true,
+        appliedAt: true,
+        notes: true,
+        events: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, fromStatus: true, toStatus: true, createdAt: true },
+        },
+      },
+    },
     dismissals: { where: { userId }, select: { createdAt: true }, take: 1 },
     searches: {
       where: { search: { userId } },
@@ -56,6 +69,13 @@ export function toJobSummary(job: JobRow): JobSummary {
     addedAt: listEntry?.createdAt.toISOString() ?? null,
     foundAt: job.searches[0]?.firstSeenAt.toISOString() ?? null,
     dismissed: job.dismissals.length > 0,
+    tracking: listEntry
+      ? {
+          status: listEntry.status,
+          statusChangedAt: listEntry.statusChangedAt.toISOString(),
+          appliedAt: listEntry.appliedAt?.toISOString() ?? null,
+        }
+      : null,
     sources: job.listings.map((listing) => ({
       key: listing.source.key,
       name: listing.source.name,
@@ -72,6 +92,13 @@ export function toJobDetail(job: JobRow, userId: string): JobDetail {
     postedAt: job.postedAt?.toISOString() ?? null,
     firstSeenAt: job.firstSeenAt.toISOString(),
     editable: isEditableBy(job, userId),
+    notes: job.users[0]?.notes ?? null,
+    history: (job.users[0]?.events ?? []).map((event) => ({
+      id: event.id,
+      fromStatus: event.fromStatus,
+      toStatus: event.toStatus,
+      createdAt: event.createdAt.toISOString(),
+    })),
   }
 }
 

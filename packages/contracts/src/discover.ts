@@ -1,19 +1,10 @@
 import { z } from 'zod'
 import { jobListResponseSchema, listJobsQuerySchema, seniorities, workModes } from './jobs.ts'
+import { queryList as list } from './query.ts'
 import { searchLocations } from './sources.ts'
 
 /** "Not informed": jobs whose source didn't say (a value of its own in the filters). */
 export const UNKNOWN = 'unknown'
-
-/** "mid,senior" (query string) or ["mid", "senior"] → list; empty values are dropped. */
-const list = <T extends z.ZodType>(item: T, max: number) =>
-  z.preprocess(
-    (value) =>
-      (Array.isArray(value) ? value : String(value ?? '').split(','))
-        .map((entry) => String(entry).trim())
-        .filter(Boolean),
-    z.array(item).max(max),
-  )
 
 /** GET /discover — filters of "Descobrir" (all optional; together they narrow the list). */
 export const discoverQuerySchema = listJobsQuerySchema.extend({

@@ -194,16 +194,35 @@ enum UserJobOrigin {
   @@map("user_job_origin")
 }
 
-/// A job in a user's list. Tracking fields (favorite, status, notes...) arrive in a later stage.
-model UserJob {
-  userId    String        @map("user_id") @db.Uuid
-  jobId     String        @map("job_id") @db.Uuid
-  origin    UserJobOrigin
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+/// Where the user is with a job in their list (the application process).
+enum ApplicationStatus {
+  saved
+  applied
+  interviewing
+  offer
+  rejected
+  withdrawn
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@map("application_status")
+}
+
+/// A job in the user's list ("Minhas vagas") and how the application is going.
+model UserJob {
+  userId          String            @map("user_id") @db.Uuid
+  jobId           String            @map("job_id") @db.Uuid
+  origin          UserJobOrigin
+  status          ApplicationStatus @default(saved)
+  statusChangedAt DateTime          @default(now()) @map("status_changed_at") @db.Timestamptz(6)
+  /// When the user applied (set when the status first becomes "applied"; editable)
+  appliedAt       DateTime?         @map("applied_at") @db.Timestamptz(6)
+  /// Free notes (recruiter, interview dates…)
+  notes           String?
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job    Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  events ApplicationEvent[]
 
   @@id([userId, jobId])
   @@index([userId, createdAt(sort: Desc), jobId(sort: Desc)])
@@ -223,6 +242,22 @@ model DismissedJob {
   @@id([userId, jobId])
   @@index([jobId])
   @@map("dismissed_jobs")
+}
+
+/// History of an application: every status change of a job in the user's list.
+model ApplicationEvent {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  jobId      String             @map("job_id") @db.Uuid
+  /// null for the first event (the job entered the list)
+  fromStatus ApplicationStatus? @map("from_status")
+  toStatus   ApplicationStatus  @map("to_status")
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  userJob UserJob @relation(fields: [userId, jobId], references: [userId, jobId], onDelete: Cascade)
+
+  @@index([userId, jobId, createdAt])
+  @@map("application_events")
 }
 
 // ─── Searches and ingestion ──────────────────────────────────────────────────────────────

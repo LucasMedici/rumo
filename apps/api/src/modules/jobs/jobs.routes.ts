@@ -4,9 +4,10 @@ import {
   importJobSchema,
   jobDetailSchema,
   jobIdParamsSchema,
-  jobListResponseSchema,
-  listJobsQuerySchema,
+  myJobsQuerySchema,
+  myJobsResponseSchema,
   updateJobSchema,
+  updateTrackingSchema,
 } from '@rumo/contracts'
 import type { preValidationAsyncHookHandler } from 'fastify'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
@@ -23,6 +24,7 @@ type Deps = {
     | 'getForUser'
     | 'saveForUser'
     | 'dismissForUser'
+    | 'updateTracking'
     | 'restoreForUser'
     | 'updateManual'
     | 'removeFromUser'
@@ -52,7 +54,7 @@ export const jobsRoutes =
 
     app.get(
       '/jobs',
-      { schema: { querystring: listJobsQuerySchema, response: { 200: jobListResponseSchema } } },
+      { schema: { querystring: myJobsQuerySchema, response: { 200: myJobsResponseSchema } } },
       async (request) => jobsService.listForUser(getAuth(request).userId, request.query),
     )
 
@@ -66,6 +68,19 @@ export const jobsRoutes =
       '/jobs/:id/save',
       { schema: { params: jobIdParamsSchema, response: { 200: jobDetailSchema } } },
       async (request) => jobsService.saveForUser(getAuth(request).userId, request.params.id),
+    )
+
+    app.patch(
+      '/jobs/:id/tracking',
+      {
+        schema: {
+          params: jobIdParamsSchema,
+          body: updateTrackingSchema,
+          response: { 200: jobDetailSchema },
+        },
+      },
+      async (request) =>
+        jobsService.updateTracking(getAuth(request).userId, request.params.id, request.body),
     )
 
     app.post(

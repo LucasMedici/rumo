@@ -19,7 +19,7 @@ Combinado de trabalho:
 
 ## Estado atual
 
-**Etapas 0 a 5 concluídas.** O Job Finder já faz o ciclo principal:
+**Etapas 0 a 5 e 7 concluídas.** O Job Finder já faz o ciclo principal:
 
 | Etapa | O que entregou |
 |---|---|
@@ -29,6 +29,7 @@ Combinado de trabalho:
 | Design | Menu de hub à esquerda, tema escuro único "Grafite + floresta" |
 | 3 | Framework de fontes (adapters), primeiras fontes, buscas salvas, tela Descobrir |
 | 4 | Retenção e armazenamento, **busca única em várias fontes** com botão "Buscar vagas" e painel de progresso, Himalayas, sites de carreira de 14 empresas, 9 buscas prontas |
+| 7 | **Acompanhamento:** "Descartar" no Descobrir (some mesmo se as buscas a acharem de novo; filtro "Descartadas" para restaurar); status da candidatura (Salva, Candidatei, Em entrevista, Proposta, Não avançou, Desisti), data da candidatura, anotações e histórico; filtro por status com contagem em Minhas vagas |
 | 5 | **Busca e filtros no Descobrir:** texto (cargo + empresa, sem acento), busca salva, senioridade, onde (Brasil / remoto internacional), modalidade, fonte, "só novas"; filtros na URL |
 
 **Detalhes da etapa 4:**
@@ -82,7 +83,16 @@ O que ficou de fora está no backlog: filtro "Com salário", ordenar por salári
    - o layout continua cabendo na tela (as colunas rolam por dentro);
    - lint, typecheck, testes e `next build` passam.
 
-### Etapa 7 — Acompanhamento (ocultar, status, candidaturas) ← próxima
+### ✅ Etapa 7 — Acompanhamento (concluída em 2026-12-01)
+
+Como ficou:
+- **Descartar:** tabela `dismissed_jobs`; não protege da retenção.
+- **Status, anotações e data da candidatura:** colunas em `user_jobs`.
+- **Histórico:** tabela `application_events`.
+- **Remover da lista** apaga o acompanhamento.
+- **Botão "Candidatei" saiu do detalhe**, por ser redundante com "Salvar"; a ideia de perguntar "Você se candidatou?" está no backlog.
+
+Abaixo, o plano original, que serve de referência.
 
 **Objetivo:** triagem e acompanhamento das candidaturas.
 
@@ -102,6 +112,10 @@ O que ficou de fora está no backlog: filtro "Com salário", ordenar por salári
 4. **Retenção:**
    - qualquer vaga com registro em `user_jobs` já conta como interação e nunca é apagada;
    - decidir se "oculta" conta como interação (sugestão: **não**, a oculta pode ser apagada pela limpeza).
+
+### Próxima — a decidir
+
+As candidatas são a **6 (deduplicação entre fontes)**, a **4.5 (mais empresas e cargos de IA/FDE)** e a **8 (perfil e skills)**, que prepara as notas 9 e 10. Ver a lista abaixo.
 
 ### Depois (ordem a confirmar)
 

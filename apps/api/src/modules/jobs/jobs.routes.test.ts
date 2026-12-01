@@ -33,6 +33,9 @@ const detail: JobDetail = {
   addedAt: '2026-11-25T00:00:00.000Z',
   foundAt: null,
   dismissed: false,
+  tracking: { status: 'saved', statusChangedAt: '2026-11-25T12:00:00.000Z', appliedAt: null },
+  notes: null,
+  history: [],
   description: 'Build and scale our Node.js APIs.',
   applyUrl: 'https://boards.greenhouse.io/acme/jobs/1',
   postedAt: null,
@@ -57,9 +60,14 @@ const validImport = {
 function setup() {
   const jobsService = {
     importManual: vi.fn().mockResolvedValue(detail),
-    listForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    listForUser: vi.fn().mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      counts: { saved: 0, applied: 0, interviewing: 0, offer: 0, rejected: 0, withdrawn: 0 },
+    }),
     discoverForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null, total: 0 }),
     dismissForUser: vi.fn().mockResolvedValue(undefined),
+    updateTracking: vi.fn().mockResolvedValue(detail),
     restoreForUser: vi.fn().mockResolvedValue(undefined),
     saveForUser: vi.fn().mockResolvedValue(detail),
     getForUser: vi.fn().mockResolvedValue(detail),
@@ -276,6 +284,36 @@ describe('GET /discover', () => {
 
     expect(response.statusCode).toBe(400)
     expect(ctx.jobsService.discoverForUser).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH /jobs/:id/tracking', () => {
+  it('updates the application', async () => {
+    const response = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/jobs/${JOB_ID}/tracking`,
+      headers: AUTH,
+      payload: { status: 'applied', notes: 'Falei com o recrutador' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(ctx.jobsService.updateTracking).toHaveBeenCalledWith(USER_ID, JOB_ID, {
+      status: 'applied',
+      notes: 'Falei com o recrutador',
+    })
+  })
+
+  it('rejects an unknown status or an empty body (400)', async () => {
+    for (const payload of [{ status: 'hired' }, {}]) {
+      const response = await ctx.app.inject({
+        method: 'PATCH',
+        url: `/jobs/${JOB_ID}/tracking`,
+        headers: AUTH,
+        payload,
+      })
+      expect(response.statusCode).toBe(400)
+    }
+    expect(ctx.jobsService.updateTracking).not.toHaveBeenCalled()
   })
 })
 

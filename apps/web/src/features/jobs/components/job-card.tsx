@@ -2,7 +2,9 @@ import type { JobSummary } from '@rumo/contracts'
 import { Building2, MapPin, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { formatLocation, formatSalary, jobDateLabel, SENIORITY_LABELS } from '../format'
+import { APPLICATION_STATUS_BADGE, APPLICATION_STATUS_LABELS } from '../tracking'
 
 export function JobCard({ job }: { job: JobSummary }) {
   const location = formatLocation(job)
@@ -23,6 +25,16 @@ export function JobCard({ job }: { job: JobSummary }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {job.tracking ? (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 font-medium text-xs',
+                APPLICATION_STATUS_BADGE[job.tracking.status],
+              )}
+            >
+              {APPLICATION_STATUS_LABELS[job.tracking.status]}
+            </span>
+          ) : null}
           {job.status === 'closed' ? <Badge variant="outline">Encerrada</Badge> : null}
           {job.seniority ? (
             <Badge variant="secondary">{SENIORITY_LABELS[job.seniority]}</Badge>

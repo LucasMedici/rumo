@@ -106,7 +106,7 @@ rumo/
 - [x] One-click search across sources, storage control and retention, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
 - [x] Search and filters
 - [ ] Cross-source deduplication
-- [ ] Favorites and application tracking
+- [x] Favorites and application tracking
 - [ ] Professional profile and skills taxonomy
 - [ ] Job Quality Score
 - [ ] Candidate Match Score

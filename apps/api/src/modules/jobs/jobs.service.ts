@@ -1,14 +1,17 @@
 import {
+  type ApplicationStatus,
+  applicationStatuses,
   type DiscoverQuery,
   type DiscoverResponse,
   type ImportJobInput,
   type JobDetail,
-  type JobListResponse,
-  type ListJobsQuery,
+  type MyJobsQuery,
+  type MyJobsResponse,
   type Seniority,
   salaryStateSchema,
   UNKNOWN,
   type UpdateJobInput,
+  type UpdateTrackingInput,
   type WorkMode,
 } from '@rumo/contracts'
 import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
@@ -59,28 +62,50 @@ export class JobsService {
         },
       })
       await tx.userJob.create({ data: { userId, jobId: job.id, origin: 'imported' } })
+      await tx.applicationEvent.create({
+        data: { userId, jobId: job.id, fromStatus: null, toStatus: 'saved' },
+      })
       return job.id
     })
 
     return this.getForUser(userId, jobId)
   }
 
-  /** The user's list ("Minhas vagas"), most recently added first, with cursor pagination. */
-  async listForUser(userId: string, { limit, cursor }: ListJobsQuery): Promise<JobListResponse> {
-    const rows = await this.prisma.userJob.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { jobId: 'desc' }],
-      take: limit + 1,
-      ...(cursor && { cursor: { userId_jobId: { userId, jobId: cursor } }, skip: 1 }),
-      include: { job: { include: jobInclude(userId) } },
-    })
+  /**
+   * The user's list ("Minhas vagas"), most recently added first, with cursor pagination,
+   * optionally only some application statuses; `counts` covers the whole list (filter chips).
+   */
+  async listForUser(
+    userId: string,
+    { limit, cursor, status }: MyJobsQuery,
+  ): Promise<MyJobsResponse> {
+    const [rows, groups] = await Promise.all([
+      this.listRows(userId, { limit, cursor, status }),
+      this.prisma.userJob.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } }),
+    ])
+    const counts = Object.fromEntries(applicationStatuses.map((value) => [value, 0])) as Record<
+      ApplicationStatus,
+      number
+    >
+    for (const group of groups) counts[group.status] = group._count._all
 
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
     return {
       items: page.map((row) => toJobSummary(row.job)),
       nextCursor: hasMore ? (page.at(-1)?.jobId ?? null) : null,
+      counts,
     }
+  }
+
+  private listRows(userId: string, { limit, cursor, status }: MyJobsQuery) {
+    return this.prisma.userJob.findMany({
+      where: { userId, ...(status?.length && { status: { in: status } }) },
+      orderBy: [{ createdAt: 'desc' }, { jobId: 'desc' }],
+      take: limit + 1,
+      ...(cursor && { cursor: { userId_jobId: { userId, jobId: cursor } }, skip: 1 }),
+      include: { job: { include: jobInclude(userId) } },
+    })
   }
 
   /**
@@ -149,10 +174,46 @@ export class JobsService {
   /** Adds a job found by the user's searches to their list. Idempotent. */
   async saveForUser(userId: string, jobId: string): Promise<JobDetail> {
     await this.findAccessible(userId, jobId)
-    await this.prisma.userJob.upsert({
-      where: { userId_jobId: { userId, jobId } },
-      create: { userId, jobId, origin: 'saved' },
-      update: {},
+    await this.prisma.$transaction(async (tx) => {
+      await addToList(tx, userId, jobId, 'saved')
+    })
+    return this.getForUser(userId, jobId)
+  }
+
+  /**
+   * Updates the application: status (recorded in the history), notes, applied date. A status on
+   * a job outside the list adds it ("Candidatei" from "Descobrir"). The applied date is set the
+   * first time the status becomes "applied", unless given.
+   */
+  async updateTracking(
+    userId: string,
+    jobId: string,
+    input: UpdateTrackingInput,
+  ): Promise<JobDetail> {
+    await this.findAccessible(userId, jobId)
+    const now = new Date()
+    await this.prisma.$transaction(async (tx) => {
+      const current =
+        (await tx.userJob.findUnique({ where: { userId_jobId: { userId, jobId } } })) ??
+        (await addToList(tx, userId, jobId, input.status ?? 'saved'))
+
+      const statusChanged = input.status !== undefined && input.status !== current.status
+      const firstApplication = input.status === 'applied' && !current.appliedAt
+      await tx.userJob.update({
+        where: { userId_jobId: { userId, jobId } },
+        data: {
+          ...(statusChanged && { status: input.status, statusChangedAt: now }),
+          ...(input.notes !== undefined && { notes: input.notes || null }),
+          ...(input.appliedAt !== undefined
+            ? { appliedAt: input.appliedAt ? new Date(input.appliedAt) : null }
+            : firstApplication && { appliedAt: now }),
+        },
+      })
+      if (statusChanged && input.status) {
+        await tx.applicationEvent.create({
+          data: { userId, jobId, fromStatus: current.status, toStatus: input.status },
+        })
+      }
     })
     return this.getForUser(userId, jobId)
   }
@@ -444,6 +505,26 @@ function chunks<T>(items: T[], size: number): T[][] {
     result.push(items.slice(index, index + size))
   }
   return result
+}
+
+/**
+ * Adds the job to the user's list (idempotent) and starts its history. Returns the list entry
+ * (the existing one when it was already there).
+ */
+async function addToList(tx: Tx, userId: string, jobId: string, status: ApplicationStatus) {
+  const existing = await tx.userJob.findUnique({ where: { userId_jobId: { userId, jobId } } })
+  if (existing) return existing
+  const created = await tx.userJob.create({
+    data: {
+      userId,
+      jobId,
+      origin: 'saved',
+      status,
+      ...(status === 'applied' && { appliedAt: new Date() }),
+    },
+  })
+  await tx.applicationEvent.create({ data: { userId, jobId, fromStatus: null, toStatus: status } })
+  return created
 }
 
 async function upsertCompany(tx: Tx, rawName: string): Promise<string> {

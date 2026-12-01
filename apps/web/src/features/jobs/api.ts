@@ -1,13 +1,15 @@
 'use client'
 
 import {
+  type ApplicationStatus,
   type DiscoverResponse,
   discoverResponseSchema,
   type ImportJobInput,
   type JobDetail,
   jobDetailSchema,
-  jobListResponseSchema,
+  myJobsResponseSchema,
   type UpdateJobInput,
+  type UpdateTrackingInput,
 } from '@rumo/contracts'
 import {
   type InfiniteData,
@@ -34,17 +36,36 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-/** The user's jobs, page by page ("load more"). */
-export function useJobs() {
+/** The user's jobs ("Minhas vagas"), page by page, optionally only some statuses. */
+export function useJobs(statuses: ApplicationStatus[] = []) {
+  const statusKey = statuses.join(',')
   return useInfiniteQuery({
-    queryKey: jobKeys.list(),
+    queryKey: [...jobKeys.list(), statusKey],
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+      if (statusKey) params.set('status', statusKey)
       if (pageParam) params.set('cursor', pageParam)
-      return authedApiFetch(`/jobs?${params}`, jobListResponseSchema)
+      return authedApiFetch(`/jobs?${params}`, myJobsResponseSchema)
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    placeholderData: (previous) => previous, // keep the list while another status loads
+  })
+}
+
+/** Changes the application: status (kept in the history), notes, applied date. */
+export function useUpdateTracking(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: UpdateTrackingInput) =>
+      authedApiFetch(`/jobs/${id}/tracking`, jobDetailSchema, json('PATCH', input)),
+    onSuccess: (job) => {
+      queryClient.setQueryData(jobKeys.detail(job.id), job)
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: jobKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: ['discover'] }),
+      ])
+    },
   })
 }
 

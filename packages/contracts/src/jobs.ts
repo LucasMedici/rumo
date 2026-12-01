@@ -23,12 +23,23 @@ export const employmentTypes = [
 ] as const
 export const salaryPeriods = ['hour', 'day', 'month', 'year'] as const
 export const jobStatuses = ['open', 'closed'] as const
+/** Where the user is with a job in their list (order = the usual path of an application). */
+export const applicationStatuses = [
+  'saved',
+  'applied',
+  'interviewing',
+  'offer',
+  'rejected',
+  'withdrawn',
+] as const
 
 export const workModeSchema = z.enum(workModes)
 export const senioritySchema = z.enum(seniorities)
 export const employmentTypeSchema = z.enum(employmentTypes)
 export const salaryPeriodSchema = z.enum(salaryPeriods)
 export const jobStatusSchema = z.enum(jobStatuses)
+export const applicationStatusSchema = z.enum(applicationStatuses)
+export type ApplicationStatus = z.infer<typeof applicationStatusSchema>
 
 export type WorkMode = z.infer<typeof workModeSchema>
 export type Seniority = z.infer<typeof senioritySchema>
@@ -125,6 +136,24 @@ export const salarySchema = z.object({
 })
 
 /** A job as shown in lists. */
+/** How the application is going (present only for jobs in the user's list). */
+export const trackingSchema = z.object({
+  status: applicationStatusSchema,
+  statusChangedAt: z.iso.datetime(),
+  appliedAt: z.iso.datetime().nullable(),
+})
+export type Tracking = z.infer<typeof trackingSchema>
+
+/** One step of the application history. */
+export const applicationEventSchema = z.object({
+  id: z.uuid(),
+  /** null for the first event: the job entered the list. */
+  fromStatus: applicationStatusSchema.nullable(),
+  toStatus: applicationStatusSchema,
+  createdAt: z.iso.datetime(),
+})
+export type ApplicationEvent = z.infer<typeof applicationEventSchema>
+
 export const jobSummarySchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -144,6 +173,8 @@ export const jobSummarySchema = z.object({
   foundAt: z.iso.datetime().nullable(),
   /** The user dismissed it in "Descobrir" ("not interested"). */
   dismissed: z.boolean(),
+  /** The application (status…); null when the job is not in the user's list. */
+  tracking: trackingSchema.nullable(),
   /** Where the job comes from (attribution: "via Remotive"). */
   sources: z.array(z.object({ key: z.string(), name: z.string(), url: z.string().nullable() })),
 })
@@ -157,6 +188,10 @@ export const jobDetailSchema = jobSummarySchema.extend({
   firstSeenAt: z.iso.datetime(),
   /** Manually imported by the current user, so it can be edited. */
   editable: z.boolean(),
+  /** The user's notes about this application (only for jobs in their list). */
+  notes: z.string().nullable(),
+  /** Status changes, oldest first (empty when the job is not in the list). */
+  history: z.array(applicationEventSchema),
 })
 export type JobDetail = z.infer<typeof jobDetailSchema>
 
@@ -177,3 +212,16 @@ export const jobListResponseSchema = z.object({
 export type JobListResponse = z.infer<typeof jobListResponseSchema>
 
 export const jobIdParamsSchema = z.object({ id: z.uuid() })
+
+/**
+ * PATCH /jobs/:id/tracking — changes the application. Setting a status adds the job to the list
+ * if needed ("Candidatei" in "Descobrir"). `null` clears notes or the applied date.
+ */
+export const updateTrackingSchema = z
+  .object({
+    status: applicationStatusSchema.optional(),
+    notes: z.string().trim().max(10_000).nullable().optional(),
+    appliedAt: z.iso.datetime().nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, { message: 'Nothing to update' })
+export type UpdateTrackingInput = z.infer<typeof updateTrackingSchema>

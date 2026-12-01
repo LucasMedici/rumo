@@ -177,7 +177,8 @@ export function DiscoverView() {
         <div className="grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] lg:grid-rows-[minmax(0,1fr)]">
           {/* min-w-0: grid items default to their content width, so long titles would overflow. */}
           <div
-            className={`grid min-w-0 content-start gap-3 transition-opacity lg:overflow-y-auto lg:pr-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
+            // minmax(0, 1fr): no item (long title, "Descartada" notice) can widen the column.
+            className={`grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 transition-opacity lg:overflow-y-auto lg:pr-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
           >
             {dismissed ? (
               <DismissedNotice key={dismissed.id} job={dismissed} onClose={closeNotice} />
@@ -244,7 +245,7 @@ function DismissedNotice({
   }, [onClose])
 
   return (
-    <output className="fade-in slide-in-from-top-1 flex animate-in items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
+    <output className="fade-in slide-in-from-top-1 flex min-w-0 animate-in items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
       <span className="min-w-0 truncate">
         <span className="text-muted-foreground">Descartada:</span> {job.title}
       </span>

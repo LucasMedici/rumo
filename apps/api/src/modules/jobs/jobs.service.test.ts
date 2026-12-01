@@ -10,6 +10,25 @@ const JOB_ID = '019abc12-3456-7def-8123-456789abcdef'
 const COMPANY_ID = '019abc12-0000-7def-8123-456789abcdef'
 const NOW = new Date('2026-11-25T12:00:00Z')
 
+function listEntry(overrides: Record<string, unknown> = {}) {
+  return {
+    createdAt: NOW,
+    status: 'saved' as const,
+    statusChangedAt: NOW,
+    appliedAt: null as Date | null,
+    notes: null as string | null,
+    events: [
+      {
+        id: '019abc12-0000-7000-8000-0000000e0001',
+        fromStatus: null,
+        toStatus: 'saved',
+        createdAt: NOW,
+      },
+    ],
+    ...overrides,
+  }
+}
+
 function jobRow(overrides: Record<string, unknown> = {}) {
   return {
     id: JOB_ID,
@@ -43,7 +62,7 @@ function jobRow(overrides: Record<string, unknown> = {}) {
       },
     ],
     /** The user's list entry (present = in "Minhas vagas"). */
-    users: [{ createdAt: NOW }] as { createdAt: Date }[],
+    users: [listEntry()] as ReturnType<typeof listEntry>[],
     /** First time the user's searches found it (empty = never). */
     searches: [] as { firstSeenAt: Date }[],
     /** The user dismissed it (present = dismissed). */
@@ -76,11 +95,15 @@ function fakePrisma() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     userJob: {
-      create: vi.fn().mockResolvedValue({}),
+      create: vi.fn().mockResolvedValue({ status: 'saved', appliedAt: null }),
       findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn().mockResolvedValue(null as Record<string, unknown> | null),
+      update: vi.fn().mockResolvedValue({}),
       upsert: vi.fn().mockResolvedValue({}),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+      groupBy: vi.fn().mockResolvedValue([] as { status: string; _count: { _all: number } }[]),
     },
+    applicationEvent: { create: vi.fn().mockResolvedValue({}) },
     dismissedJob: {
       upsert: vi.fn().mockResolvedValue({}),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -169,6 +192,46 @@ describe('listForUser', () => {
     expect(db.userJob.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER_ID }, take: 3 }),
     )
+  })
+
+  it('filters by application status and counts every status of the list', async () => {
+    db.userJob.groupBy.mockResolvedValue([
+      { status: 'saved', _count: { _all: 5 } },
+      { status: 'applied', _count: { _all: 2 } },
+    ])
+
+    const page = await service.listForUser(USER_ID, {
+      limit: 2,
+      status: ['applied', 'interviewing'],
+    })
+
+    expect(db.userJob.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: USER_ID, status: { in: ['applied', 'interviewing'] } },
+      }),
+    )
+    expect(page.counts).toEqual({
+      saved: 5,
+      applied: 2,
+      interviewing: 0,
+      offer: 0,
+      rejected: 0,
+      withdrawn: 0,
+    })
+  })
+
+  it('exposes the application status of each job', async () => {
+    db.userJob.findMany.mockResolvedValue([
+      userJobRow({ users: [listEntry({ status: 'interviewing', appliedAt: NOW })] }, ids[0]),
+    ])
+
+    const { items } = await service.listForUser(USER_ID, { limit: 2 })
+
+    expect(items[0]?.tracking).toEqual({
+      status: 'interviewing',
+      statusChangedAt: NOW.toISOString(),
+      appliedAt: NOW.toISOString(),
+    })
   })
 
   it('returns no cursor on the last page', async () => {
@@ -435,21 +498,97 @@ describe('dismissForUser / restoreForUser', () => {
 })
 
 describe('saveForUser', () => {
-  it('adds an accessible job to the list (idempotent upsert)', async () => {
+  it('adds an accessible job to the list and starts its history', async () => {
     await service.saveForUser(USER_ID, JOB_ID)
 
-    expect(db.userJob.upsert).toHaveBeenCalledWith({
-      where: { userId_jobId: { userId: USER_ID, jobId: JOB_ID } },
-      create: { userId: USER_ID, jobId: JOB_ID, origin: 'saved' },
-      update: {},
+    expect(db.userJob.create).toHaveBeenCalledWith({
+      data: { userId: USER_ID, jobId: JOB_ID, origin: 'saved', status: 'saved' },
     })
+    expect(db.applicationEvent.create).toHaveBeenCalledWith({
+      data: { userId: USER_ID, jobId: JOB_ID, fromStatus: null, toStatus: 'saved' },
+    })
+  })
+
+  it('is idempotent: a job already in the list is left as it is', async () => {
+    db.userJob.findUnique.mockResolvedValue({ status: 'applied' })
+
+    await service.saveForUser(USER_ID, JOB_ID)
+
+    expect(db.userJob.create).not.toHaveBeenCalled()
+    expect(db.applicationEvent.create).not.toHaveBeenCalled()
   })
 
   it('refuses jobs the user cannot see (e.g. found by another user searches)', async () => {
     db.job.findFirst.mockResolvedValue(null)
 
     await expect(service.saveForUser(USER_ID, JOB_ID)).rejects.toBeInstanceOf(NotFoundError)
-    expect(db.userJob.upsert).not.toHaveBeenCalled()
+    expect(db.userJob.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateTracking', () => {
+  const updateData = () =>
+    (db.userJob.update.mock.calls[0]?.[0] as { data: Record<string, unknown> } | undefined)?.data
+
+  it('changes the status and records it in the history', async () => {
+    db.userJob.findUnique.mockResolvedValue({ status: 'applied', appliedAt: NOW })
+
+    await service.updateTracking(USER_ID, JOB_ID, { status: 'interviewing' })
+
+    expect(updateData()).toEqual({ status: 'interviewing', statusChangedAt: expect.any(Date) })
+    expect(db.applicationEvent.create).toHaveBeenCalledWith({
+      data: { userId: USER_ID, jobId: JOB_ID, fromStatus: 'applied', toStatus: 'interviewing' },
+    })
+  })
+
+  it('sets the applied date the first time the status becomes "applied"', async () => {
+    db.userJob.findUnique.mockResolvedValue({ status: 'saved', appliedAt: null })
+
+    await service.updateTracking(USER_ID, JOB_ID, { status: 'applied' })
+
+    expect(updateData()).toMatchObject({ status: 'applied', appliedAt: expect.any(Date) })
+  })
+
+  it('adds a job outside the list ("Candidatei" from Descobrir) with that status', async () => {
+    db.userJob.create.mockResolvedValue({ status: 'applied', appliedAt: NOW })
+
+    await service.updateTracking(USER_ID, JOB_ID, { status: 'applied' })
+
+    expect(db.userJob.create).toHaveBeenCalledWith({
+      data: {
+        userId: USER_ID,
+        jobId: JOB_ID,
+        origin: 'saved',
+        status: 'applied',
+        appliedAt: expect.any(Date),
+      },
+    })
+    expect(db.applicationEvent.create).toHaveBeenCalledOnce() // only "entered the list"
+  })
+
+  it('saves notes without touching the status or the history', async () => {
+    db.userJob.findUnique.mockResolvedValue({ status: 'applied', appliedAt: NOW })
+
+    await service.updateTracking(USER_ID, JOB_ID, { notes: 'Entrevista técnica dia 10' })
+
+    expect(updateData()).toEqual({ notes: 'Entrevista técnica dia 10' })
+    expect(db.applicationEvent.create).not.toHaveBeenCalled()
+  })
+
+  it('clears notes and the applied date with null', async () => {
+    db.userJob.findUnique.mockResolvedValue({ status: 'applied', appliedAt: NOW })
+
+    await service.updateTracking(USER_ID, JOB_ID, { notes: null, appliedAt: null })
+
+    expect(updateData()).toEqual({ notes: null, appliedAt: null })
+  })
+
+  it('returns 404 for a job the user cannot see', async () => {
+    db.job.findFirst.mockResolvedValue(null)
+
+    await expect(
+      service.updateTracking(USER_ID, JOB_ID, { status: 'applied' }),
+    ).rejects.toBeInstanceOf(NotFoundError)
   })
 })
 

@@ -3,6 +3,17 @@
 import type { JobSummary } from '@rumo/contracts'
 import { Bookmark, BookmarkCheck, EyeOff, MapPin, RotateCcw, Wallet } from 'lucide-react'
 import Link from 'next/link'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDismissJob, useRemoveJob, useRestoreJob, useSaveJob } from '@/features/jobs/api'
@@ -14,6 +25,7 @@ import {
   SENIORITY_LABELS,
   sourceLabel,
 } from '@/features/jobs/format'
+import { APPLICATION_STATUS_LABELS } from '@/features/jobs/tracking'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -149,6 +161,45 @@ function QuickSave({ job }: { job: JobSummary }) {
   const saveJob = useSaveJob(job.id)
   const removeJob = useRemoveJob(job.id)
   const pending = saveJob.isPending || removeJob.isPending
+
+  // Removing from the list deletes the application's progress: ask first when there is some.
+  if (job.inList && job.tracking && job.tracking.status !== 'saved') {
+    return (
+      <AlertDialog>
+        <AlertDialogTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-primary"
+              aria-label={`Remover “${job.title}” de Minhas vagas`}
+            />
+          }
+        >
+          <BookmarkCheck aria-hidden="true" />
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover vaga da sua lista?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{job.title}” está como “{APPLICATION_STATUS_LABELS[job.tracking.status]}”. Ao
+              remover, o acompanhamento (status, anotações e histórico) é apagado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => removeJob.mutate()}
+              disabled={removeJob.isPending}
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    )
+  }
 
   return (
     <Button

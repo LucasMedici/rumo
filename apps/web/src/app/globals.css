@@ -111,4 +111,9 @@
     @apply font-sans;
     color-scheme: dark;
   }
+  /* Native <select> lists: some browsers ignore color-scheme and draw them light. */
+  select option {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+  }
 }

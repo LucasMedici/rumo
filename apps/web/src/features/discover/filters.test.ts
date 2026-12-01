@@ -12,7 +12,7 @@ const SEARCH_ID = '019abc12-0000-7000-8000-00000000a5e1'
 describe('filtersFromParams', () => {
   it('reads the filters from the URL', () => {
     const params = new URLSearchParams(
-      `q=node&busca=${SEARCH_ID}&nivel=mid,unknown&modalidade=remote&onde=brazil&fonte=himalayas&novas=1&job=x`,
+      `q=node&busca=${SEARCH_ID}&nivel=mid,unknown&modalidade=remote&onde=brazil&fonte=himalayas&novas=1&descartadas=1&job=x`,
     )
     expect(filtersFromParams(params)).toEqual({
       q: 'node',
@@ -22,6 +22,7 @@ describe('filtersFromParams', () => {
       location: ['brazil'],
       source: ['himalayas'],
       newOnly: true,
+      dismissed: true,
     })
   })
 
@@ -64,6 +65,12 @@ describe('discoverApiParams', () => {
       workMode: 'remote,hybrid',
       foundSince: '2026-11-30T12:00:00.000Z',
     })
+  })
+
+  it('asks for the dismissed jobs only when that view is on', () => {
+    expect(discoverApiParams({ ...EMPTY_FILTERS, dismissed: true }, null).toString()).toBe(
+      'dismissed=true',
+    )
   })
 
   it('without any search yet, "só novas" has nothing to compare with', () => {

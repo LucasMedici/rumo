@@ -46,6 +46,8 @@ function jobRow(overrides: Record<string, unknown> = {}) {
     users: [{ createdAt: NOW }] as { createdAt: Date }[],
     /** First time the user's searches found it (empty = never). */
     searches: [] as { firstSeenAt: Date }[],
+    /** The user dismissed it (present = dismissed). */
+    dismissals: [] as { createdAt: Date }[],
     ...overrides,
   }
 }
@@ -76,6 +78,10 @@ function fakePrisma() {
     userJob: {
       create: vi.fn().mockResolvedValue({}),
       findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    dismissedJob: {
       upsert: vi.fn().mockResolvedValue({}),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -306,7 +312,16 @@ describe('discoverForUser', () => {
     expect(candidateWhere()).toEqual([
       { searches: { some: { search: { userId: USER_ID, enabled: true } } } },
       { OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] },
+      { dismissals: { none: { userId: USER_ID } } },
     ])
+  })
+
+  it('shows only the dismissed jobs when asked (to restore one)', async () => {
+    mockCandidates([])
+
+    await service.discoverForUser(USER_ID, query({ dismissed: true }))
+
+    expect(candidateWhere()).toContainEqual({ dismissals: { some: { userId: USER_ID } } })
   })
 
   it('continues after the cursor', async () => {
@@ -369,6 +384,7 @@ describe('discoverForUser', () => {
     expect(candidateWhere()).toEqual([
       { searches: { some: { search: { userId: USER_ID, enabled: true, id: searchId } } } },
       { OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] },
+      { dismissals: { none: { userId: USER_ID } } },
       { OR: [{ seniority: { in: ['mid'] } }, { seniority: null }] },
       { OR: [{ workMode: { in: ['remote'] } }] },
       { listings: { some: { sourceKey: { in: ['himalayas'] } } } },
@@ -392,6 +408,29 @@ describe('discoverForUser', () => {
     const { items } = await service.discoverForUser(USER_ID, query({ limit: 10 }))
 
     expect(items[0]).toMatchObject({ inList: true, addedAt: NOW.toISOString() })
+  })
+})
+
+describe('dismissForUser / restoreForUser', () => {
+  it('dismisses an accessible job (idempotent) and restores it', async () => {
+    await service.dismissForUser(USER_ID, JOB_ID)
+    await service.restoreForUser(USER_ID, JOB_ID)
+
+    expect(db.dismissedJob.upsert).toHaveBeenCalledWith({
+      where: { userId_jobId: { userId: USER_ID, jobId: JOB_ID } },
+      create: { userId: USER_ID, jobId: JOB_ID },
+      update: {},
+    })
+    expect(db.dismissedJob.deleteMany).toHaveBeenCalledWith({
+      where: { userId: USER_ID, jobId: JOB_ID },
+    })
+  })
+
+  it('returns 404 for a job the user cannot see (does not reveal it exists)', async () => {
+    db.job.findFirst.mockResolvedValue(null)
+
+    await expect(service.dismissForUser(USER_ID, JOB_ID)).rejects.toBeInstanceOf(NotFoundError)
+    expect(db.dismissedJob.upsert).not.toHaveBeenCalled()
   })
 })
 

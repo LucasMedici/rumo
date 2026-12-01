@@ -29,6 +29,7 @@ model User {
   importedListings JobListing[]
   searches         Search[]
   searchBatches    SearchBatch[]
+  dismissedJobs    DismissedJob[]
 
   @@map("users")
 }
@@ -134,10 +135,11 @@ model Job {
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company  Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  listings JobListing[]
-  users    UserJob[]
-  searches SearchJob[]
+  company    Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  listings   JobListing[]
+  users      UserJob[]
+  searches   SearchJob[]
+  dismissals DismissedJob[]
 
   @@index([companyId])
   @@map("jobs")
@@ -206,6 +208,21 @@ model UserJob {
   @@id([userId, jobId])
   @@index([userId, createdAt(sort: Desc), jobId(sort: Desc)])
   @@map("user_jobs")
+}
+
+/// A job the user dismissed in "Descobrir" ("not interested"): hidden there even if searches find
+/// it again. Not an interaction: the retention may still remove the job (and this row with it).
+model DismissedJob {
+  userId    String   @map("user_id") @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jobId])
+  @@index([jobId])
+  @@map("dismissed_jobs")
 }
 
 // ─── Searches and ingestion ──────────────────────────────────────────────────────────────

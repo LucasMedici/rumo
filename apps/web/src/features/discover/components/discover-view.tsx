@@ -1,12 +1,13 @@
 'use client'
 
+import type { JobSummary } from '@rumo/contracts'
 import { ArrowLeft, Search, Telescope } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDiscover, useJob } from '@/features/jobs/api'
+import { useDiscover, useJob, useRestoreJob } from '@/features/jobs/api'
 import { JobDetail } from '@/features/jobs/components/job-detail'
 import { JobDetailSkeleton } from '@/features/jobs/components/job-detail-view'
 import { useLatestBatch } from '@/features/searches/api'
@@ -68,6 +69,20 @@ export function DiscoverView() {
   )
   const jobHref = (id: string) => urlWith((params) => params.set('job', id))
 
+  // "Descartar": offer "Desfazer" for a moment; if it was the open job, open the next one.
+  const [dismissed, setDismissed] = useState<Pick<JobSummary, 'id' | 'title'> | null>(null)
+  const closeNotice = useCallback(() => setDismissed(null), [])
+  const handleDismissed = (job: Pick<JobSummary, 'id' | 'title'>) => {
+    setDismissed(job)
+    if (job.id === selectedId) {
+      const next = jobs.find((item) => item.id !== job.id)
+      router.replace(
+        urlWith((params) => (next ? params.set('job', next.id) : params.delete('job'))),
+        { scroll: false },
+      )
+    }
+  }
+
   // New filters: drop the selected job, so the first result gets selected.
   const setFilters = useCallback(
     (next: Filters) => {
@@ -100,7 +115,17 @@ export function DiscoverView() {
             Descobrir
           </Link>
         </div>
-        <DetailPanel id={selectedId} />
+        <DetailPanel
+          id={selectedId}
+          onDismissed={(job) => {
+            // Mobile: back to the list, with "Desfazer" on top.
+            setDismissed(job)
+            router.replace(
+              urlWith((params) => params.delete('job')),
+              { scroll: false },
+            )
+          }}
+        />
       </div>
     )
   }
@@ -154,6 +179,9 @@ export function DiscoverView() {
           <div
             className={`grid min-w-0 content-start gap-3 transition-opacity lg:overflow-y-auto lg:pr-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
           >
+            {dismissed ? (
+              <DismissedNotice key={dismissed.id} job={dismissed} onClose={closeNotice} />
+            ) : null}
             <p className="text-muted-foreground text-xs tabular-nums" aria-live="polite">
               {total} {total === 1 ? 'vaga' : 'vagas'}
               {filtering ? ' com esses filtros' : ''}
@@ -166,6 +194,7 @@ export function DiscoverView() {
                     selected={isDesktop && job.id === selectedId}
                     newSince={newSince}
                     href={jobHref(job.id)}
+                    onDismissed={handleDismissed}
                   />
                 </li>
               ))}
@@ -187,7 +216,11 @@ export function DiscoverView() {
               aria-label="Vaga selecionada"
               className="min-w-0 overflow-y-auto rounded-xl border bg-background p-6"
             >
-              {selectedId ? <DetailPanel id={selectedId} /> : <JobDetailSkeleton />}
+              {selectedId ? (
+                <DetailPanel id={selectedId} onDismissed={handleDismissed} />
+              ) : (
+                <JobDetailSkeleton />
+              )}
             </section>
           ) : null}
         </div>
@@ -196,7 +229,48 @@ export function DiscoverView() {
   )
 }
 
-function DetailPanel({ id }: { id: string }) {
+/** "Vaga descartada · Desfazer", for a few seconds after "Descartar". */
+function DismissedNotice({
+  job,
+  onClose,
+}: {
+  job: Pick<JobSummary, 'id' | 'title'>
+  onClose: () => void
+}) {
+  const restoreJob = useRestoreJob(job.id)
+  useEffect(() => {
+    const timer = setTimeout(onClose, 8_000)
+    return () => clearTimeout(timer)
+  }, [onClose])
+
+  return (
+    <output className="fade-in slide-in-from-top-1 flex animate-in items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
+      <span className="min-w-0 truncate">
+        <span className="text-muted-foreground">Descartada:</span> {job.title}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="shrink-0"
+        disabled={restoreJob.isPending}
+        onClick={() => {
+          restoreJob.mutate()
+          onClose()
+        }}
+      >
+        Desfazer
+      </Button>
+    </output>
+  )
+}
+
+function DetailPanel({
+  id,
+  onDismissed,
+}: {
+  id: string
+  onDismissed: (job: Pick<JobSummary, 'id' | 'title'>) => void
+}) {
   const { data: job, isPending, isError } = useJob(id)
   if (isPending) return <JobDetailSkeleton />
   if (isError) {
@@ -207,7 +281,7 @@ function DetailPanel({ id }: { id: string }) {
     )
   }
   // Removing from "Minhas vagas" keeps the job here (a search found it): stay on the panel.
-  return <JobDetail job={job} onRemoved={() => undefined} />
+  return <JobDetail job={job} onRemoved={() => undefined} onDismissed={() => onDismissed(job)} />
 }
 
 function NoMatches({ onClear }: { onClear: () => void }) {

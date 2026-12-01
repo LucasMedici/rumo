@@ -1,11 +1,11 @@
 'use client'
 
 import type { JobSummary } from '@rumo/contracts'
-import { Bookmark, BookmarkCheck, MapPin, Wallet } from 'lucide-react'
+import { Bookmark, BookmarkCheck, EyeOff, MapPin, RotateCcw, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useRemoveJob, useSaveJob } from '@/features/jobs/api'
+import { useDismissJob, useRemoveJob, useRestoreJob, useSaveJob } from '@/features/jobs/api'
 import {
   formatLocation,
   formatSalary,
@@ -23,14 +23,16 @@ type Props = {
   newSince: string | null
   /** Link that selects this job, keeping the current filters. */
   href: string
+  /** After "Descartar" (offer "Desfazer", move the selection). */
+  onDismissed: (job: JobSummary) => void
 }
 
 /**
  * Compact, selectable job card. The whole card is a link (stretched over the card), and the
- * quick-save button sits above it — never nested inside the link (invalid HTML, confusing for
- * screen readers).
+ * quick actions (save, dismiss) sit above it — never nested inside the link (invalid HTML,
+ * confusing for screen readers).
  */
-export function DiscoverItem({ job, selected, newSince, href }: Props) {
+export function DiscoverItem({ job, selected, newSince, href, onDismissed }: Props) {
   const location = formatLocation(job)
   const isNew = isNewDiscovery(job, newSince)
   const sources = job.sources.filter((source) => source.key !== 'manual')
@@ -43,7 +45,7 @@ export function DiscoverItem({ job, selected, newSince, href }: Props) {
       )}
     >
       <div className="flex items-start gap-3">
-        <div className="min-w-0 pr-10">
+        <div className="min-w-0 pr-16">
           <div className="flex items-center gap-2">
             {isNew ? (
               <span className="shrink-0 rounded-full bg-highlight px-1.5 font-medium text-[11px] text-highlight-foreground">
@@ -90,8 +92,56 @@ export function DiscoverItem({ job, selected, newSince, href }: Props) {
         <span>{jobDateLabel(job)}</span>
       </div>
 
-      <QuickSave job={job} />
+      <div className="absolute top-3 right-3 z-10 flex gap-0.5">
+        {job.inList ? null : <QuickDismiss job={job} onDismissed={onDismissed} />}
+        <QuickSave job={job} />
+      </div>
     </div>
+  )
+}
+
+/** "Descartar" (not interested) or, in the "Descartadas" view, "Restaurar". */
+function QuickDismiss({
+  job,
+  onDismissed,
+}: {
+  job: JobSummary
+  onDismissed: (job: JobSummary) => void
+}) {
+  const dismissJob = useDismissJob(job.id)
+  const restoreJob = useRestoreJob(job.id)
+  const pending = dismissJob.isPending || restoreJob.isPending
+
+  if (job.dismissed) {
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground"
+        onClick={() => restoreJob.mutate()}
+        disabled={pending}
+        aria-label={`Restaurar “${job.title}” em Descobrir`}
+        title="Restaurar"
+      >
+        <RotateCcw aria-hidden="true" />
+      </Button>
+    )
+  }
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="text-muted-foreground"
+      onClick={() => {
+        dismissJob.mutate()
+        onDismissed(job)
+      }}
+      disabled={pending}
+      aria-label={`Descartar “${job.title}” (não tenho interesse)`}
+      title="Descartar (não tenho interesse)"
+    >
+      <EyeOff aria-hidden="true" />
+    </Button>
   )
 }
 
@@ -104,10 +154,7 @@ function QuickSave({ job }: { job: JobSummary }) {
     <Button
       variant="ghost"
       size="icon-sm"
-      className={cn(
-        'absolute top-3 right-3 z-10',
-        job.inList ? 'text-primary' : 'text-muted-foreground',
-      )}
+      className={job.inList ? 'text-primary' : 'text-muted-foreground'}
       onClick={() => (job.inList ? removeJob.mutate() : saveJob.mutate())}
       disabled={pending}
       aria-pressed={job.inList}

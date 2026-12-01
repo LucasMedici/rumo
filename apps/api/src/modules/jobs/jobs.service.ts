@@ -157,6 +157,25 @@ export class JobsService {
     return this.getForUser(userId, jobId)
   }
 
+  /**
+   * "Not interested": hides the job from "Descobrir", even when the searches find it again.
+   * Idempotent. It doesn't protect the job from the retention (not an interaction).
+   */
+  async dismissForUser(userId: string, jobId: string): Promise<void> {
+    await this.findAccessible(userId, jobId)
+    await this.prisma.dismissedJob.upsert({
+      where: { userId_jobId: { userId, jobId } },
+      create: { userId, jobId },
+      update: {},
+    })
+  }
+
+  /** Undoes a dismissal (the job shows in "Descobrir" again). Idempotent. */
+  async restoreForUser(userId: string, jobId: string): Promise<void> {
+    await this.findAccessible(userId, jobId)
+    await this.prisma.dismissedJob.deleteMany({ where: { userId, jobId } })
+  }
+
   /** Edits a manually imported job. `null` clears an optional field. */
   async updateManual(userId: string, jobId: string, input: UpdateJobInput): Promise<JobDetail> {
     const job = await this.findAccessible(userId, jobId)
@@ -370,6 +389,8 @@ function discoverWhere(userId: string, query: DiscoverQuery): PrismaTypes.JobWhe
       },
     },
     { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, // expired: hidden
+    // Dismissed jobs are hidden, unless the user is looking for them (to restore one).
+    query.dismissed ? { dismissals: { some: { userId } } } : { dismissals: { none: { userId } } },
   ]
   if (query.seniority?.length) {
     const known = query.seniority.filter((value): value is Seniority => value !== UNKNOWN)

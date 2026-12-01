@@ -1,12 +1,13 @@
 'use client'
 
 import type { JobDetail as JobDetailData } from '@rumo/contracts'
-import { Bookmark, ExternalLink, Pencil } from 'lucide-react'
+import { Bookmark, ExternalLink, EyeOff, Pencil, RotateCcw } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { useSaveJob } from '../api'
+import { useDismissJob, useRestoreJob, useSaveJob } from '../api'
 import {
   countryName,
   EMPLOYMENT_TYPE_LABELS,
@@ -24,10 +25,12 @@ type Props = {
   job: JobDetailData
   /** Called after "remove from list"; by default goes to "Minhas vagas". */
   onRemoved?: () => void
+  /** Called after "Descartar"; by default goes back to "Descobrir". */
+  onDismissed?: () => void
 }
 
 /** Full job content + actions. Used by the job page and by the "Descobrir" side panel. */
-export function JobDetail({ job, onRemoved }: Props) {
+export function JobDetail({ job, onRemoved, onDismissed }: Props) {
   const facts = [
     ['Modalidade', job.workMode && WORK_MODE_LABELS[job.workMode]],
     ['Senioridade', job.seniority && SENIORITY_LABELS[job.seniority]],
@@ -70,7 +73,10 @@ export function JobDetail({ job, onRemoved }: Props) {
           {job.inList ? (
             <RemoveJobButton jobId={job.id} jobTitle={job.title} onRemoved={onRemoved} />
           ) : (
-            <SaveJobButton jobId={job.id} />
+            <>
+              <SaveJobButton jobId={job.id} />
+              <DismissJobButton job={job} onDismissed={onDismissed} />
+            </>
           )}
           {job.editable ? (
             <Button
@@ -129,6 +135,37 @@ export function JobDetail({ job, onRemoved }: Props) {
         </div>
       </section>
     </article>
+  )
+}
+
+/** "Descartar" (not interested: hidden from "Descobrir") or "Restaurar". */
+function DismissJobButton({ job, onDismissed }: { job: JobDetailData; onDismissed?: () => void }) {
+  const router = useRouter()
+  const dismissJob = useDismissJob(job.id)
+  const restoreJob = useRestoreJob(job.id)
+
+  if (job.dismissed) {
+    return (
+      <Button variant="ghost" onClick={() => restoreJob.mutate()} disabled={restoreJob.isPending}>
+        <RotateCcw aria-hidden="true" />
+        {restoreJob.isPending ? 'Restaurando…' : 'Restaurar'}
+      </Button>
+    )
+  }
+  return (
+    <Button
+      variant="ghost"
+      title="Não tenho interesse: some de Descobrir"
+      disabled={dismissJob.isPending}
+      onClick={() => {
+        dismissJob.mutate()
+        if (onDismissed) onDismissed()
+        else router.push('/discover')
+      }}
+    >
+      <EyeOff aria-hidden="true" />
+      Descartar
+    </Button>
   )
 }
 

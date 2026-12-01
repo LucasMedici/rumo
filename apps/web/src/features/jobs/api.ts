@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  type DiscoverResponse,
   discoverResponseSchema,
   type ImportJobInput,
   type JobDetail,
@@ -8,7 +9,14 @@ import {
   jobListResponseSchema,
   type UpdateJobInput,
 } from '@rumo/contracts'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { z } from 'zod'
 import { authedApiFetch } from '@/lib/authed-api'
 
@@ -104,6 +112,59 @@ export function useSaveJob(id: string) {
         queryClient.invalidateQueries({ queryKey: ['discover'] }),
       ])
     },
+  })
+}
+
+type DiscoverPages = InfiniteData<DiscoverResponse, string | null>
+
+/** Takes a job out of every cached "Descobrir" list right away (before the API answers). */
+function removeFromDiscoverLists(queryClient: QueryClient, jobId: string) {
+  queryClient.setQueriesData<DiscoverPages>({ queryKey: ['discover'] }, (data) => {
+    if (!data) return data
+    const had = data.pages.some((page) => page.items.some((item) => item.id === jobId))
+    if (!had) return data
+    return {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        items: page.items.filter((item) => item.id !== jobId),
+        total: Math.max(0, page.total - 1),
+      })),
+    }
+  })
+}
+
+/** "Descartar": hides the job from "Descobrir" (even if the searches find it again). */
+export function useDismissJob(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => authedApiFetch(`/jobs/${id}/dismiss`, z.null(), { method: 'POST' }),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['discover'] })
+      removeFromDiscoverLists(queryClient, id)
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['discover'] }),
+        queryClient.invalidateQueries({ queryKey: jobKeys.detail(id) }),
+      ]),
+  })
+}
+
+/** Undoes "Descartar": the job shows in "Descobrir" again. */
+export function useRestoreJob(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => authedApiFetch(`/jobs/${id}/dismiss`, z.null(), { method: 'DELETE' }),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['discover'] })
+      removeFromDiscoverLists(queryClient, id) // leaves the "Descartadas" view
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['discover'] }),
+        queryClient.invalidateQueries({ queryKey: jobKeys.detail(id) }),
+      ]),
   })
 }
 

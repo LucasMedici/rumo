@@ -12,6 +12,7 @@ export function jobInclude(userId: string) {
     company: true,
     listings: { include: { source: true }, orderBy: { firstSeenAt: 'asc' } },
     users: { where: { userId }, select: { createdAt: true } },
+    dismissals: { where: { userId }, select: { createdAt: true }, take: 1 },
     searches: {
       where: { search: { userId } },
       select: { firstSeenAt: true },
@@ -54,6 +55,7 @@ export function toJobSummary(job: JobRow): JobSummary {
     inList: Boolean(listEntry),
     addedAt: listEntry?.createdAt.toISOString() ?? null,
     foundAt: job.searches[0]?.firstSeenAt.toISOString() ?? null,
+    dismissed: job.dismissals.length > 0,
     sources: job.listings.map((listing) => ({
       key: listing.source.key,
       name: listing.source.name,

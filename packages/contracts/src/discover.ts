@@ -33,6 +33,8 @@ export const discoverQuerySchema = listJobsQuerySchema.extend({
   ).optional(),
   /** Only jobs found since then and not saved ("Nova": since the latest "Buscar vagas"). */
   foundSince: z.iso.datetime().optional(),
+  /** true: only the dismissed jobs (to restore one). By default they are hidden. */
+  dismissed: z.stringbool().optional(),
 })
 export type DiscoverQuery = z.infer<typeof discoverQuerySchema>
 

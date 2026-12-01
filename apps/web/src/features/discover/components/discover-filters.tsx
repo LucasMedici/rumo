@@ -1,7 +1,7 @@
 'use client'
 
 import { searchLocations, seniorities, sourceKeys, UNKNOWN, workModes } from '@rumo/contracts'
-import { ChevronDown, Search, Sparkles, X } from 'lucide-react'
+import { ChevronDown, EyeOff, Search, Sparkles, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -102,6 +102,16 @@ export function FilterBar({ filters, onChange, hasLatestSearch }: Props) {
         >
           <Sparkles aria-hidden="true" />
           Só novas
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={filters.dismissed}
+          onClick={() => set({ dismissed: !filters.dismissed })}
+          className={cn('shrink-0', filters.dismissed && chipActive)}
+        >
+          <EyeOff aria-hidden="true" />
+          Descartadas
         </Button>
         {activeFilterCount(filters) > 0 ? (
           <Button

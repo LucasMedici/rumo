@@ -10,6 +10,8 @@ export type DiscoverFilters = {
   source: string[]
   /** Only the jobs found by the latest "Buscar vagas" ("Nova"). */
   newOnly: boolean
+  /** Only the dismissed jobs (to restore one); otherwise they are hidden. */
+  dismissed: boolean
 }
 
 export const EMPTY_FILTERS: DiscoverFilters = {
@@ -20,6 +22,7 @@ export const EMPTY_FILTERS: DiscoverFilters = {
   location: [],
   source: [],
   newOnly: false,
+  dismissed: false,
 }
 
 /** URL keys (pt-BR, they show in the address bar): /discover?nivel=mid&onde=brazil&novas=1 */
@@ -31,6 +34,7 @@ const KEYS = {
   location: 'onde',
   source: 'fonte',
   newOnly: 'novas',
+  dismissed: 'descartadas',
 } as const
 
 const ALLOWED = {
@@ -55,6 +59,7 @@ export function filtersFromParams(params: URLSearchParams): DiscoverFilters {
     location: list('location'),
     source: list('source'),
     newOnly: params.get(KEYS.newOnly) === '1',
+    dismissed: params.get(KEYS.dismissed) === '1',
   }
 }
 
@@ -72,6 +77,7 @@ export function filtersToParams(
     if (filters[key].length > 0) params.set(KEYS[key], filters[key].join(','))
   }
   if (filters.newOnly) params.set(KEYS.newOnly, '1')
+  if (filters.dismissed) params.set(KEYS.dismissed, '1')
   return params
 }
 
@@ -87,6 +93,7 @@ export function discoverApiParams(
     if (filters[key].length > 0) params.set(key, filters[key].join(','))
   }
   if (filters.newOnly && latestSearchStartedAt) params.set('foundSince', latestSearchStartedAt)
+  if (filters.dismissed) params.set('dismissed', 'true')
   return params
 }
 
@@ -98,6 +105,7 @@ export function activeFilterCount(filters: DiscoverFilters): number {
     filters.workMode.length +
     filters.location.length +
     filters.source.length +
-    (filters.newOnly ? 1 : 0)
+    (filters.newOnly ? 1 : 0) +
+    (filters.dismissed ? 1 : 0)
   )
 }

@@ -22,6 +22,8 @@ type Deps = {
     | 'discoverForUser'
     | 'getForUser'
     | 'saveForUser'
+    | 'dismissForUser'
+    | 'restoreForUser'
     | 'updateManual'
     | 'removeFromUser'
   >
@@ -64,6 +66,24 @@ export const jobsRoutes =
       '/jobs/:id/save',
       { schema: { params: jobIdParamsSchema, response: { 200: jobDetailSchema } } },
       async (request) => jobsService.saveForUser(getAuth(request).userId, request.params.id),
+    )
+
+    app.post(
+      '/jobs/:id/dismiss',
+      { schema: { params: jobIdParamsSchema } },
+      async (request, reply) => {
+        await jobsService.dismissForUser(getAuth(request).userId, request.params.id)
+        return reply.status(204).send()
+      },
+    )
+
+    app.delete(
+      '/jobs/:id/dismiss',
+      { schema: { params: jobIdParamsSchema } },
+      async (request, reply) => {
+        await jobsService.restoreForUser(getAuth(request).userId, request.params.id)
+        return reply.status(204).send()
+      },
     )
 
     app.get(

@@ -142,6 +142,8 @@ export const jobSummarySchema = z.object({
   addedAt: z.iso.datetime().nullable(),
   /** When the user's saved searches first found it; null for jobs only imported manually. */
   foundAt: z.iso.datetime().nullable(),
+  /** The user dismissed it in "Descobrir" ("not interested"). */
+  dismissed: z.boolean(),
   /** Where the job comes from (attribution: "via Remotive"). */
   sources: z.array(z.object({ key: z.string(), name: z.string(), url: z.string().nullable() })),
 })

@@ -32,6 +32,7 @@ const detail: JobDetail = {
   inList: true,
   addedAt: '2026-11-25T00:00:00.000Z',
   foundAt: null,
+  dismissed: false,
   description: 'Build and scale our Node.js APIs.',
   applyUrl: 'https://boards.greenhouse.io/acme/jobs/1',
   postedAt: null,
@@ -58,6 +59,8 @@ function setup() {
     importManual: vi.fn().mockResolvedValue(detail),
     listForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
     discoverForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null, total: 0 }),
+    dismissForUser: vi.fn().mockResolvedValue(undefined),
+    restoreForUser: vi.fn().mockResolvedValue(undefined),
     saveForUser: vi.fn().mockResolvedValue(detail),
     getForUser: vi.fn().mockResolvedValue(detail),
     updateManual: vi.fn().mockResolvedValue(detail),
@@ -273,6 +276,41 @@ describe('GET /discover', () => {
 
     expect(response.statusCode).toBe(400)
     expect(ctx.jobsService.discoverForUser).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST/DELETE /jobs/:id/dismiss', () => {
+  it('dismisses the job (204)', async () => {
+    const response = await ctx.app.inject({
+      method: 'POST',
+      url: `/jobs/${JOB_ID}/dismiss`,
+      headers: AUTH,
+    })
+
+    expect(response.statusCode).toBe(204)
+    expect(ctx.jobsService.dismissForUser).toHaveBeenCalledWith(USER_ID, JOB_ID)
+  })
+
+  it('restores it (204)', async () => {
+    const response = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/jobs/${JOB_ID}/dismiss`,
+      headers: AUTH,
+    })
+
+    expect(response.statusCode).toBe(204)
+    expect(ctx.jobsService.restoreForUser).toHaveBeenCalledWith(USER_ID, JOB_ID)
+  })
+
+  it('returns 404 for a job the user cannot see', async () => {
+    ctx.jobsService.dismissForUser.mockRejectedValue(new NotFoundError('Job'))
+    const response = await ctx.app.inject({
+      method: 'POST',
+      url: `/jobs/${JOB_ID}/dismiss`,
+      headers: AUTH,
+    })
+
+    expect(response.statusCode).toBe(404)
   })
 })
 

@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  discoverResponseSchema,
   type ImportJobInput,
   type JobDetail,
   jobDetailSchema,
@@ -39,17 +40,24 @@ export function useJobs() {
   })
 }
 
-/** Jobs found by the user's saved searches ("Descobrir"), page by page. */
-export function useDiscover() {
+/**
+ * Jobs found by the user's saved searches ("Descobrir"), page by page, with filters (the
+ * query string for GET /discover). Each filter combination is its own cached list.
+ */
+export function useDiscover(filters: URLSearchParams = new URLSearchParams()) {
+  const filterKey = filters.toString()
   return useInfiniteQuery({
-    queryKey: ['discover'],
+    queryKey: ['discover', filterKey],
     queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
+      const params = new URLSearchParams(filterKey)
+      params.set('limit', String(PAGE_SIZE))
       if (pageParam) params.set('cursor', pageParam)
-      return authedApiFetch(`/discover?${params}`, jobListResponseSchema)
+      return authedApiFetch(`/discover?${params}`, discoverResponseSchema)
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    // Keep showing the current list while a new filter loads (no flash of the skeleton).
+    placeholderData: (previous) => previous,
   })
 }
 

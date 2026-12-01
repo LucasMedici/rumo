@@ -1,4 +1,6 @@
 import {
+  discoverQuerySchema,
+  discoverResponseSchema,
   importJobSchema,
   jobDetailSchema,
   jobIdParamsSchema,
@@ -54,7 +56,7 @@ export const jobsRoutes =
 
     app.get(
       '/discover',
-      { schema: { querystring: listJobsQuerySchema, response: { 200: jobListResponseSchema } } },
+      { schema: { querystring: discoverQuerySchema, response: { 200: discoverResponseSchema } } },
       async (request) => jobsService.discoverForUser(getAuth(request).userId, request.query),
     )
 

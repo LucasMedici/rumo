@@ -104,7 +104,7 @@ rumo/
 - [x] Modelo de vagas, import manual, listagem e detalhe
 - [x] Primeiras fontes de vagas (Remotive, vagas da comunidade no GitHub), buscas salvas e a tela Descobrir
 - [x] Busca em várias fontes com um clique, controle de armazenamento e retenção, Himalayas e ATS das empresas (Greenhouse, Lever, Ashby)
-- [ ] Busca e filtros
+- [x] Busca e filtros
 - [ ] Deduplicação entre fontes
 - [ ] Favoritos e acompanhamento de candidaturas
 - [ ] Perfil profissional e taxonomia de skills

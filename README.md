@@ -104,7 +104,7 @@ rumo/
 - [x] Job model, manual import, job list and detail
 - [x] First job sources (Remotive, Brazilian GitHub job boards), saved searches and the Discover screen
 - [x] One-click search across sources, storage control and retention, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
-- [ ] Search and filters
+- [x] Search and filters
 - [ ] Cross-source deduplication
 - [ ] Favorites and application tracking
 - [ ] Professional profile and skills taxonomy

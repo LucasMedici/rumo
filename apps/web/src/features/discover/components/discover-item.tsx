@@ -21,6 +21,8 @@ type Props = {
   selected: boolean
   /** When the latest "Buscar vagas" started: jobs found since then are "Nova". */
   newSince: string | null
+  /** Link that selects this job, keeping the current filters. */
+  href: string
 }
 
 /**
@@ -28,7 +30,7 @@ type Props = {
  * quick-save button sits above it — never nested inside the link (invalid HTML, confusing for
  * screen readers).
  */
-export function DiscoverItem({ job, selected, newSince }: Props) {
+export function DiscoverItem({ job, selected, newSince, href }: Props) {
   const location = formatLocation(job)
   const isNew = isNewDiscovery(job, newSince)
   const sources = job.sources.filter((source) => source.key !== 'manual')
@@ -50,7 +52,7 @@ export function DiscoverItem({ job, selected, newSince }: Props) {
             ) : null}
             <h2 className="truncate font-medium">
               <Link
-                href={`/discover?job=${job.id}`}
+                href={href}
                 scroll={false}
                 aria-current={selected ? 'true' : undefined}
                 className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"

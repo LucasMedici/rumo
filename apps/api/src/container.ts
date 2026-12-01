@@ -35,7 +35,6 @@ export type Container = {
  */
 export function createContainer(env: Env): Container {
   const prisma = createPrisma(env.DATABASE_URL)
-  const jobsService = new JobsService(prisma)
   // Order = order in the progress panel (the biggest source first).
   const registry = createSourceRegistry([
     createHimalayasAdapter({ apiKey: env.HIMALAYAS_API_KEY }),
@@ -43,6 +42,10 @@ export function createContainer(env: Env): Container {
     remotiveAdapter,
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
+  const jobsService = new JobsService(prisma, {
+    homeCountryOf: (sourceKey) =>
+      registry.keys().includes(sourceKey) ? (registry.get(sourceKey).homeCountry ?? null) : null,
+  })
   const retentionPolicy = {
     maxPostingAgeDays: env.RETENTION_MAX_POSTING_AGE_DAYS,
     unseenDays: env.RETENTION_UNSEEN_DAYS,

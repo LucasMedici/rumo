@@ -57,7 +57,7 @@ function setup() {
   const jobsService = {
     importManual: vi.fn().mockResolvedValue(detail),
     listForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
-    discoverForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    discoverForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null, total: 0 }),
     saveForUser: vi.fn().mockResolvedValue(detail),
     getForUser: vi.fn().mockResolvedValue(detail),
     updateManual: vi.fn().mockResolvedValue(detail),
@@ -243,6 +243,36 @@ describe('GET /discover', () => {
       limit: 10,
       cursor: JOB_ID,
     })
+  })
+
+  it('parses the filters from the query string (comma-separated lists)', async () => {
+    const response = await ctx.app.inject({
+      method: 'GET',
+      url: '/discover?q=node&seniority=mid,unknown&workMode=remote&location=brazil,remote_international&source=himalayas&foundSince=2026-11-30T12:00:00.000Z',
+      headers: AUTH,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(ctx.jobsService.discoverForUser).toHaveBeenCalledWith(USER_ID, {
+      limit: 20,
+      q: 'node',
+      seniority: ['mid', 'unknown'],
+      workMode: ['remote'],
+      location: ['brazil', 'remote_international'],
+      source: ['himalayas'],
+      foundSince: '2026-11-30T12:00:00.000Z',
+    })
+  })
+
+  it('rejects unknown filter values (400)', async () => {
+    const response = await ctx.app.inject({
+      method: 'GET',
+      url: '/discover?seniority=wizard',
+      headers: AUTH,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(ctx.jobsService.discoverForUser).not.toHaveBeenCalled()
   })
 })
 

@@ -1,0 +1,103 @@
+import { searchLocations, seniorities, sourceKeys, UNKNOWN, workModes } from '@rumo/contracts'
+
+/** Filters of "Descobrir", kept in the URL so reloading or sharing the link keeps them. */
+export type DiscoverFilters = {
+  q: string
+  searchId: string | null
+  seniority: string[]
+  workMode: string[]
+  location: string[]
+  source: string[]
+  /** Only the jobs found by the latest "Buscar vagas" ("Nova"). */
+  newOnly: boolean
+}
+
+export const EMPTY_FILTERS: DiscoverFilters = {
+  q: '',
+  searchId: null,
+  seniority: [],
+  workMode: [],
+  location: [],
+  source: [],
+  newOnly: false,
+}
+
+/** URL keys (pt-BR, they show in the address bar): /discover?nivel=mid&onde=brazil&novas=1 */
+const KEYS = {
+  q: 'q',
+  searchId: 'busca',
+  seniority: 'nivel',
+  workMode: 'modalidade',
+  location: 'onde',
+  source: 'fonte',
+  newOnly: 'novas',
+} as const
+
+const ALLOWED = {
+  seniority: new Set<string>([...seniorities, UNKNOWN]),
+  workMode: new Set<string>([...workModes, UNKNOWN]),
+  location: new Set<string>(searchLocations),
+  source: new Set<string>(sourceKeys),
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Reads the filters from the URL, ignoring unknown values (old or hand-edited links). */
+export function filtersFromParams(params: URLSearchParams): DiscoverFilters {
+  const list = (key: keyof typeof ALLOWED) =>
+    (params.get(KEYS[key]) ?? '').split(',').filter((value) => ALLOWED[key].has(value))
+  const searchId = params.get(KEYS.searchId)
+  return {
+    q: params.get(KEYS.q)?.slice(0, 100) ?? '',
+    searchId: searchId && UUID.test(searchId) ? searchId : null,
+    seniority: list('seniority'),
+    workMode: list('workMode'),
+    location: list('location'),
+    source: list('source'),
+    newOnly: params.get(KEYS.newOnly) === '1',
+  }
+}
+
+/** Writes the filters into the URL, keeping other params (e.g. `job`) unless told otherwise. */
+export function filtersToParams(
+  filters: DiscoverFilters,
+  current: URLSearchParams,
+  { drop = [] }: { drop?: string[] } = {},
+): URLSearchParams {
+  const params = new URLSearchParams(current)
+  for (const key of [...Object.values(KEYS), ...drop]) params.delete(key)
+  if (filters.q.trim()) params.set(KEYS.q, filters.q.trim())
+  if (filters.searchId) params.set(KEYS.searchId, filters.searchId)
+  for (const key of ['seniority', 'workMode', 'location', 'source'] as const) {
+    if (filters[key].length > 0) params.set(KEYS[key], filters[key].join(','))
+  }
+  if (filters.newOnly) params.set(KEYS.newOnly, '1')
+  return params
+}
+
+/** Query string for GET /discover. "Só novas" needs when the latest search started. */
+export function discoverApiParams(
+  filters: DiscoverFilters,
+  latestSearchStartedAt: string | null | undefined,
+): URLSearchParams {
+  const params = new URLSearchParams()
+  if (filters.q.trim()) params.set('q', filters.q.trim())
+  if (filters.searchId) params.set('searchId', filters.searchId)
+  for (const key of ['seniority', 'workMode', 'location', 'source'] as const) {
+    if (filters[key].length > 0) params.set(key, filters[key].join(','))
+  }
+  if (filters.newOnly && latestSearchStartedAt) params.set('foundSince', latestSearchStartedAt)
+  return params
+}
+
+export function activeFilterCount(filters: DiscoverFilters): number {
+  return (
+    (filters.q.trim() ? 1 : 0) +
+    (filters.searchId ? 1 : 0) +
+    filters.seniority.length +
+    filters.workMode.length +
+    filters.location.length +
+    filters.source.length +
+    (filters.newOnly ? 1 : 0)
+  )
+}

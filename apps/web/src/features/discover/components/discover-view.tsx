@@ -3,7 +3,7 @@
 import { ArrowLeft, Search, Telescope } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDiscover, useJob } from '@/features/jobs/api'
@@ -13,6 +13,15 @@ import { useLatestBatch } from '@/features/searches/api'
 import { RunSearchesButton } from '@/features/searches/components/run-searches-button'
 import { SearchProgress } from '@/features/searches/components/search-progress'
 import { useMediaQuery } from '@/lib/use-media-query'
+import {
+  activeFilterCount,
+  discoverApiParams,
+  EMPTY_FILTERS,
+  type DiscoverFilters as Filters,
+  filtersFromParams,
+  filtersToParams,
+} from '../filters'
+import { FilterBar } from './discover-filters'
 import { DiscoverItem } from './discover-item'
 
 /**
@@ -30,25 +39,60 @@ export function DiscoverView() {
   const searchParams = useSearchParams()
   const selectedId = searchParams.get('job')
   const isDesktop = useMediaQuery('(min-width: 1024px)')
-  const { data, isPending, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useDiscover()
-  const jobs = data?.pages.flatMap((page) => page.items) ?? []
   const newSince = useLatestBatch().data?.startedAt ?? null
+  const filters = useMemo(() => filtersFromParams(searchParams), [searchParams])
+  const filtering = activeFilterCount(filters) > 0
+  const {
+    data,
+    isPending,
+    isError,
+    isPlaceholderData,
+    refetch,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useDiscover(discoverApiParams(filters, newSince))
+  const jobs = data?.pages.flatMap((page) => page.items) ?? []
+  const total = data?.pages[0]?.total ?? 0
   const firstId = jobs[0]?.id
+
+  /** Same page with other params (filters stay in the URL; the selected job is `job`). */
+  const urlWith = useCallback(
+    (change: (params: URLSearchParams) => void) => {
+      const params = new URLSearchParams(searchParams)
+      change(params)
+      const query = params.toString()
+      return query ? `/discover?${query}` : '/discover'
+    },
+    [searchParams],
+  )
+  const jobHref = (id: string) => urlWith((params) => params.set('job', id))
+
+  // New filters: drop the selected job, so the first result gets selected.
+  const setFilters = useCallback(
+    (next: Filters) => {
+      const query = filtersToParams(next, searchParams, { drop: ['job'] }).toString()
+      router.replace(query ? `/discover?${query}` : '/discover', { scroll: false })
+    },
+    [router, searchParams],
+  )
 
   // Desktop: open the first job when nothing is selected yet.
   useEffect(() => {
     if (isDesktop && !selectedId && firstId) {
-      router.replace(`/discover?job=${firstId}`, { scroll: false })
+      router.replace(
+        urlWith((params) => params.set('job', firstId)),
+        { scroll: false },
+      )
     }
-  }, [isDesktop, selectedId, firstId, router])
+  }, [isDesktop, selectedId, firstId, router, urlWith])
 
   if (!isDesktop && selectedId) {
     return (
       <div className="mx-auto grid max-w-3xl gap-6">
         <div>
           <Link
-            href="/discover"
+            href={urlWith((params) => params.delete('job'))}
             scroll={false}
             className="inline-flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
           >
@@ -85,6 +129,10 @@ export function DiscoverView() {
 
       <SearchProgress />
 
+      {filtering || jobs.length > 0 ? (
+        <FilterBar filters={filters} onChange={setFilters} hasLatestSearch={Boolean(newSince)} />
+      ) : null}
+
       {isPending ? (
         <ListSkeleton />
       ) : isError ? (
@@ -95,11 +143,21 @@ export function DiscoverView() {
           </Button>
         </div>
       ) : jobs.length === 0 ? (
-        <EmptyState />
+        filtering ? (
+          <NoMatches onClear={() => setFilters(EMPTY_FILTERS)} />
+        ) : (
+          <EmptyState />
+        )
       ) : (
         <div className="grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] lg:grid-rows-[minmax(0,1fr)]">
           {/* min-w-0: grid items default to their content width, so long titles would overflow. */}
-          <div className="grid min-w-0 content-start gap-3 lg:overflow-y-auto lg:pr-2">
+          <div
+            className={`grid min-w-0 content-start gap-3 transition-opacity lg:overflow-y-auto lg:pr-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
+          >
+            <p className="text-muted-foreground text-xs tabular-nums" aria-live="polite">
+              {total} {total === 1 ? 'vaga' : 'vagas'}
+              {filtering ? ' com esses filtros' : ''}
+            </p>
             <ul className="grid min-w-0 gap-3" aria-label="Vagas encontradas">
               {jobs.map((job) => (
                 <li key={job.id} className="min-w-0">
@@ -107,6 +165,7 @@ export function DiscoverView() {
                     job={job}
                     selected={isDesktop && job.id === selectedId}
                     newSince={newSince}
+                    href={jobHref(job.id)}
                   />
                 </li>
               ))}
@@ -149,6 +208,20 @@ function DetailPanel({ id }: { id: string }) {
   }
   // Removing from "Minhas vagas" keeps the job here (a search found it): stay on the panel.
   return <JobDetail job={job} onRemoved={() => undefined} />
+}
+
+function NoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center">
+      <h2 className="font-medium">Nenhuma vaga com esses filtros</h2>
+      <p className="mt-1 max-w-sm text-muted-foreground text-sm">
+        Tente tirar algum filtro ou buscar por outra palavra.
+      </p>
+      <Button variant="outline" className="mt-5" onClick={onClear}>
+        Limpar filtros
+      </Button>
+    </div>
+  )
 }
 
 function EmptyState() {

@@ -1,13 +1,6 @@
 import { searchCriteriaSchema } from '@rumo/contracts'
 import { describe, expect, it } from 'vitest'
-import {
-  compileCriteria,
-  hasTerm,
-  isRemoteAcceptingBrazil,
-  type MatchableJob,
-  matchesCriteria,
-  words,
-} from './criteria.js'
+import { compileCriteria, hasTerm, type MatchableJob, matchesCriteria, words } from './criteria.js'
 
 const job = (overrides: Partial<MatchableJob>): MatchableJob => ({
   title: 'Backend Developer',
@@ -65,36 +58,6 @@ describe('hasTerm (titles from real postings)', () => {
     ['Frontend Developer', 'backend'],
   ])('"%s" does not have "%s"', (title, term) => {
     expect(titleHas(title, term)).toBe(false)
-  })
-})
-
-describe('isRemoteAcceptingBrazil', () => {
-  it.each([
-    ['Worldwide', true],
-    ['LATAM', true],
-    ['Americas', true],
-    ['Brazil', true],
-    [null, true],
-    ['USA', false],
-    ['Remote - US', false],
-    ['USA timezones', false],
-    ['Europe', false],
-    ['EMEA', false],
-    ['Germany, Netherlands', false],
-  ] as const)('remote job in "%s" → %s', (locationText, expected) => {
-    expect(isRemoteAcceptingBrazil(job({ workMode: 'remote', locationText }))).toBe(expected)
-  })
-
-  it('accepts a job without work mode when the location says remote', () => {
-    expect(isRemoteAcceptingBrazil(job({ locationText: 'Remote (Worldwide)' }))).toBe(true)
-  })
-
-  it('rejects on-site jobs and jobs in Brazil (those are "Brasil")', () => {
-    expect(isRemoteAcceptingBrazil(job({ workMode: 'onsite', locationText: 'Worldwide' }))).toBe(
-      false,
-    )
-    expect(isRemoteAcceptingBrazil(job({ workMode: 'remote', countryCode: 'BR' }))).toBe(false)
-    expect(isRemoteAcceptingBrazil(job({ locationText: 'San Francisco, CA' }))).toBe(false)
   })
 })
 

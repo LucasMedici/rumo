@@ -1,4 +1,4 @@
-import type { ImportJobInput } from '@rumo/contracts'
+import type { DiscoverQuery, ImportJobInput } from '@rumo/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Prisma } from '../../infra/prisma.js'
 import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors.js'
@@ -264,39 +264,132 @@ describe('discoverForUser', () => {
     '019abc12-0000-7000-8000-000000000002',
     '019abc12-0000-7000-8000-000000000001',
   ]
+  /** Lightweight candidate rows (first query). */
+  const candidate = (id: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    title: 'Backend Engineer',
+    workMode: 'remote',
+    countryCode: null,
+    locationText: null,
+    company: { name: 'Acme' },
+    listings: [{ sourceKey: 'himalayas' }],
+    ...overrides,
+  })
+  const query = (overrides: Partial<DiscoverQuery> = {}): DiscoverQuery => ({
+    limit: 2,
+    ...overrides,
+  })
 
-  it('lists jobs found by the user active searches, newest first, with a cursor', async () => {
-    db.job.findMany.mockResolvedValue(ids.map((id) => jobRow({ id, users: [] })))
+  /** First call: candidates; second call: the page with every detail. */
+  function mockCandidates(rows: ReturnType<typeof candidate>[]) {
+    db.job.findMany
+      .mockResolvedValueOnce(rows)
+      .mockImplementationOnce(async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => jobRow({ id, users: [] })),
+      )
+  }
+  const candidateWhere = () =>
+    (db.job.findMany.mock.calls[0]?.[0] as { where: { AND: unknown[] } } | undefined)?.where.AND
 
-    const page = await service.discoverForUser(USER_ID, { limit: 2 })
+  it('lists jobs of active, not expired searches, newest first, with a cursor and the total', async () => {
+    mockCandidates(ids.map((id) => candidate(id)))
+
+    const page = await service.discoverForUser(USER_ID, query())
 
     expect(page.items.map((job) => job.id)).toEqual(ids.slice(0, 2))
     expect(page.items[0]?.inList).toBe(false)
-    expect(page.nextCursor).toBe(ids[1])
-    expect(db.job.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          searches: { some: { search: { userId: USER_ID, enabled: true } } },
-          OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
-        },
-        orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
-        take: 3,
-      }),
+    expect(page).toMatchObject({ nextCursor: ids[1], total: 3 })
+    expect(db.job.findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }] }),
     )
+    expect(candidateWhere()).toEqual([
+      { searches: { some: { search: { userId: USER_ID, enabled: true } } } },
+      { OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] },
+    ])
   })
 
   it('continues after the cursor', async () => {
-    await service.discoverForUser(USER_ID, { limit: 2, cursor: ids[1] })
+    mockCandidates(ids.map((id) => candidate(id)))
 
-    expect(db.job.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ cursor: { id: ids[1] }, skip: 1 }),
+    const page = await service.discoverForUser(USER_ID, query({ cursor: ids[1] }))
+
+    expect(page.items.map((job) => job.id)).toEqual([ids[2]])
+    expect(page.nextCursor).toBeNull()
+  })
+
+  it('filters by text in the title or company, ignoring accents', async () => {
+    mockCandidates([
+      candidate(ids[0] ?? '', { title: 'Desenvolvedor Sênior Node.js' }),
+      candidate(ids[1] ?? '', { title: 'Java Developer', company: { name: 'Nubank' } }),
+      candidate(ids[2] ?? '', { title: 'Designer' }),
+    ])
+
+    const senior = await service.discoverForUser(USER_ID, query({ q: 'senior node' }))
+    expect(senior.items.map((job) => job.id)).toEqual([ids[0]])
+    expect(senior.total).toBe(1)
+  })
+
+  it('filters by location with the same rules as the searches (source home country included)', async () => {
+    mockCandidates([
+      candidate(ids[0] ?? '', { countryCode: 'BR', workMode: 'onsite' }),
+      candidate(ids[1] ?? '', { locationText: 'LATAM' }),
+      candidate(ids[2] ?? '', {
+        locationText: 'Remoto',
+        listings: [{ sourceKey: 'github-issues' }],
+      }),
+    ])
+    const brazilian = new JobsService(db as unknown as Prisma, {
+      homeCountryOf: (key) => (key === 'github-issues' ? 'BR' : null),
+    })
+
+    const page = await brazilian.discoverForUser(
+      USER_ID,
+      query({ limit: 10, location: ['brazil'] }),
     )
+
+    expect(page.items.map((job) => job.id)).toEqual([ids[0], ids[2]])
+  })
+
+  it('applies the simple filters in the database (including "not informed")', async () => {
+    mockCandidates([])
+    const searchId = '019abc12-0000-7000-8000-00000000a5e1'
+
+    await service.discoverForUser(
+      USER_ID,
+      query({
+        searchId,
+        seniority: ['mid', 'unknown'],
+        workMode: ['remote'],
+        source: ['himalayas'],
+        foundSince: '2026-11-30T12:00:00.000Z',
+      }),
+    )
+
+    expect(candidateWhere()).toEqual([
+      { searches: { some: { search: { userId: USER_ID, enabled: true, id: searchId } } } },
+      { OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] },
+      { OR: [{ seniority: { in: ['mid'] } }, { seniority: null }] },
+      { OR: [{ workMode: { in: ['remote'] } }] },
+      { listings: { some: { sourceKey: { in: ['himalayas'] } } } },
+      {
+        searches: {
+          none: {
+            search: { userId: USER_ID },
+            firstSeenAt: { lt: new Date('2026-11-30T12:00:00.000Z') },
+          },
+        },
+        users: { none: { userId: USER_ID } },
+      },
+    ])
   })
 
   it('keeps saved jobs flagged as in the list', async () => {
-    db.job.findMany.mockResolvedValue([jobRow({ id: ids[0] })])
+    db.job.findMany
+      .mockResolvedValueOnce([candidate(ids[0] ?? '')])
+      .mockResolvedValueOnce([jobRow({ id: ids[0] })])
 
-    const { items } = await service.discoverForUser(USER_ID, { limit: 10 })
+    const { items } = await service.discoverForUser(USER_ID, query({ limit: 10 }))
 
     expect(items[0]).toMatchObject({ inList: true, addedAt: NOW.toISOString() })
   })

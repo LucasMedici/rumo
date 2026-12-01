@@ -1,10 +1,13 @@
 import {
+  type DiscoverQuery,
+  type DiscoverResponse,
   type ImportJobInput,
   type JobDetail,
   type JobListResponse,
   type ListJobsQuery,
   type Seniority,
   salaryStateSchema,
+  UNKNOWN,
   type UpdateJobInput,
   type WorkMode,
 } from '@rumo/contracts'
@@ -12,8 +15,10 @@ import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors.js'
 import { cleanCompanyDisplayName, normalizeCompanyName } from './domain/company-name.js'
+import { locationScope } from './domain/location-scope.js'
 import type { RetentionCutoffs } from './domain/retention.js'
 import type { SourceJob } from './domain/source-job.js'
+import { matchesText } from './domain/text-search.js'
 import {
   accessibleBy,
   isEditableBy,
@@ -26,7 +31,13 @@ import {
 type Tx = Parameters<Parameters<Prisma['$transaction']>[0]>[0]
 
 export class JobsService {
-  constructor(private readonly prisma: Prisma) {}
+  constructor(
+    private readonly prisma: Prisma,
+    private readonly options: {
+      /** A source's home country (Brazilian community boards → "BR"), for the location filter. */
+      homeCountryOf?: (sourceKey: string) => string | null
+    } = {},
+  ) {}
 
   /**
    * Manual import: creates the job (always a new one for now; cross-source deduplication comes
@@ -73,33 +84,64 @@ export class JobsService {
   }
 
   /**
-   * Jobs found by the user's active saved searches ("Descobrir"), newest first. Pausing a search
-   * hides its jobs here (nothing is deleted). Saved ones stay in the list, flagged with `inList`.
+   * "Descobrir": jobs found by the user's active saved searches, newest first, with filters.
+   * Pausing a search hides its jobs (nothing is deleted); expired jobs are hidden. The simple
+   * filters run in the database; text and location use the same rules as the search criteria
+   * (accents, "Remote - US"…), so they run here on the candidates — fine for the volume the
+   * retention keeps (a few thousand at most). Saved jobs stay in the list, flagged `inList`.
    */
-  async discoverForUser(
-    userId: string,
-    { limit, cursor }: ListJobsQuery,
-  ): Promise<JobListResponse> {
-    const rows = await this.prisma.job.findMany({
-      where: {
-        searches: { some: { search: { userId, enabled: true } } },
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], // expired: hidden
-      },
+  async discoverForUser(userId: string, query: DiscoverQuery): Promise<DiscoverResponse> {
+    const candidates = await this.prisma.job.findMany({
+      where: discoverWhere(userId, query),
       orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
-      include: jobInclude(userId),
+      select: {
+        id: true,
+        title: true,
+        workMode: true,
+        countryCode: true,
+        locationText: true,
+        company: { select: { name: true } },
+        listings: { select: { sourceKey: true } },
+      },
     })
 
-    const hasMore = rows.length > limit
-    const page = hasMore ? rows.slice(0, limit) : rows
+    const locations = new Set(query.location ?? [])
+    const matching = candidates.filter((job) => {
+      if (query.q && !matchesText(query.q, [job.title, job.company.name])) return false
+      if (locations.size === 0) return true
+      const scope = locationScope(job, this.homeCountryOf(job.listings))
+      return scope !== null && locations.has(scope)
+    })
+
+    // Cursor = last id of the previous page (if it left the list meanwhile, start over).
+    const after = query.cursor ? matching.findIndex((job) => job.id === query.cursor) + 1 : 0
+    const window = matching.slice(after, after + query.limit + 1)
+    const pageIds = window.slice(0, query.limit).map((job) => job.id)
+
+    const rows = await this.prisma.job.findMany({
+      where: { id: { in: pageIds } },
+      include: jobInclude(userId),
+    })
+    const byId = new Map(rows.map((row) => [row.id, row]))
     return {
-      items: page.map(toJobSummary),
-      nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+      items: pageIds.flatMap((id) => {
+        const row = byId.get(id)
+        return row ? [toJobSummary(row)] : []
+      }),
+      nextCursor: window.length > query.limit ? (pageIds.at(-1) ?? null) : null,
+      total: matching.length,
     }
   }
 
-  /** A job the user can see (in their list or found by their searches); otherwise not found. */
+  /** The country assumed for a job whose postings don't say (its source's home country). */
+  private homeCountryOf(listings: { sourceKey: string }[]): string | null {
+    for (const { sourceKey } of listings) {
+      const country = this.options.homeCountryOf?.(sourceKey)
+      if (country) return country
+    }
+    return null
+  }
+
   async getForUser(userId: string, jobId: string): Promise<JobDetail> {
     return toJobDetail(await this.findAccessible(userId, jobId), userId)
   }
@@ -317,6 +359,48 @@ export class JobsService {
     if (!job) throw new NotFoundError('Job')
     return job
   }
+}
+
+/** "Descobrir" filters that the database can apply (text and location are applied in code). */
+function discoverWhere(userId: string, query: DiscoverQuery): PrismaTypes.JobWhereInput {
+  const and: PrismaTypes.JobWhereInput[] = [
+    {
+      searches: {
+        some: { search: { userId, enabled: true, ...(query.searchId && { id: query.searchId }) } },
+      },
+    },
+    { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, // expired: hidden
+  ]
+  if (query.seniority?.length) {
+    const known = query.seniority.filter((value): value is Seniority => value !== UNKNOWN)
+    and.push({
+      OR: [
+        { seniority: { in: known } },
+        ...(query.seniority.includes(UNKNOWN) ? [{ seniority: null }] : []),
+      ],
+    })
+  }
+  if (query.workMode?.length) {
+    const known = query.workMode.filter((value): value is WorkMode => value !== UNKNOWN)
+    and.push({
+      OR: [
+        { workMode: { in: known } },
+        ...(query.workMode.includes(UNKNOWN) ? [{ workMode: null }] : []),
+      ],
+    })
+  }
+  if (query.source?.length) {
+    and.push({ listings: { some: { sourceKey: { in: query.source } } } })
+  }
+  if (query.foundSince) {
+    // Same rule as the "Nova" badge: first found since then, and not saved.
+    const since = new Date(query.foundSince)
+    and.push({
+      searches: { none: { search: { userId }, firstSeenAt: { lt: since } } },
+      users: { none: { userId } },
+    })
+  }
+  return { AND: and }
 }
 
 /** Not in anyone's list, and closed, too old, published too long ago or expired. */

@@ -1,6 +1,6 @@
 # Rumo — onde estamos e próximos passos
 
-> Documento de passagem de contexto (atualizado em 2026-11-30). Serve para retomar o projeto sem o
+> Documento de passagem de contexto (atualizado em 2026-12-01). Serve para retomar o projeto sem o
 > histórico das conversas: quem for continuar (você ou uma sessão nova do Claude Code) deve ler este
 > arquivo, o [`docs/backlog.md`](backlog.md) e as pesquisas em [`docs/research/`](research/).
 >
@@ -19,7 +19,7 @@ Combinado de trabalho:
 
 ## Estado atual
 
-**Etapas 0 a 4 concluídas** (última: `785f1a3`, CI verde). O Job Finder já faz o ciclo principal:
+**Etapas 0 a 5 concluídas.** O Job Finder já faz o ciclo principal:
 
 | Etapa | O que entregou |
 |---|---|
@@ -29,6 +29,7 @@ Combinado de trabalho:
 | Design | Menu de hub à esquerda, tema escuro único "Grafite + floresta" |
 | 3 | Framework de fontes (adapters), primeiras fontes, buscas salvas, tela Descobrir |
 | 4 | Retenção e armazenamento, **busca única em várias fontes** com botão "Buscar vagas" e painel de progresso, Himalayas, sites de carreira de 14 empresas, 9 buscas prontas |
+| 5 | **Busca e filtros no Descobrir:** texto (cargo + empresa, sem acento), busca salva, senioridade, onde (Brasil / remoto internacional), modalidade, fonte, "só novas"; filtros na URL |
 
 **Detalhes da etapa 4:**
 - **Sem busca automática:** decisão do usuário. As buscas rodam quando ele clica em "Buscar vagas", para controlar quando roda e quanto o banco cresce.
@@ -43,7 +44,9 @@ Combinado de trabalho:
 
 ## Próximas etapas (ordem combinada)
 
-### Etapa 5 — Busca e filtros no Descobrir ← próxima
+### ✅ Etapa 5 — Busca e filtros no Descobrir (concluída em 2026-12-01)
+
+O que ficou de fora está no backlog: filtro "Com salário", ordenar por salário e full-text na descrição. Abaixo, o plano original, que serve de referência.
 
 **Objetivo:** encontrar rápido o que interessa entre as vagas que as buscas trouxeram. Pedido do usuário: busca por texto + filtros (ex.: "só sênior").
 
@@ -79,7 +82,7 @@ Combinado de trabalho:
    - o layout continua cabendo na tela (as colunas rolam por dentro);
    - lint, typecheck, testes e `next build` passam.
 
-### Etapa 7 — Acompanhamento (ocultar, status, candidaturas)
+### Etapa 7 — Acompanhamento (ocultar, status, candidaturas) ← próxima
 
 **Objetivo:** triagem e acompanhamento das candidaturas.
 

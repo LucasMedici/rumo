@@ -148,6 +148,11 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   com categoria definida o termo de busca não filtrava (typescript, node.js e node trouxeram as mesmas 17,
   incluindo vagas fora de tecnologia). Somar outra fonte internacional gratuita (Himalayas ou RemoteOK) e
   usar o Quality/Match Score para filtrar o ruído.
+- [ ] **Filtros do Descobrir — o que ficou para depois** (etapa 5, 2026-12-01): filtro "Com salário" (só 3 de 62
+  vagas informavam salário) e ordenar por salário (moedas e períodos diferentes); busca também na descrição
+  (full-text com `tsvector` + `unaccent`: hoje o texto procura só em cargo e empresa, para evitar ruído). O texto e o
+  "Onde" são aplicados em código sobre as candidatas (volume pequeno pela retenção); se o Descobrir passar de
+  alguns milhares de vagas, levar para o banco (colunas normalizadas / `pg_trgm`).
 - [ ] **Lista de empresas bloqueadas** (2026-11-29): plataformas de "treino de IA" e gig (Micro1, Mercor, Turing,
   Strider) publicam muitas vagas com títulos como "Fully Remote | Upto $85/hr". Termos de título não pegam bem;
   um bloqueio por empresa (por busca ou global) resolve. Ver `docs/research/termos-de-vagas.md`.

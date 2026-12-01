@@ -1,5 +1,5 @@
 import type { SearchCriteria, Seniority, WorkMode } from '@rumo/contracts'
-import { countriesMentioned } from '../../jobs/domain/location.js'
+import { locationScope } from '../../jobs/domain/location-scope.js'
 
 /** What the criteria look at: fields of a normalized job (SourceJob). */
 export type MatchableJob = {
@@ -59,25 +59,6 @@ export function hasTerm(titleWords: string[], termWords: string[]): boolean {
   return false
 }
 
-/** Remote jobs that say they accept people abroad (or don't restrict where). */
-const ACCEPTS_BRAZIL =
-  /\b(worldwide|anywhere|global|international|latam|latin america|south america|americas|brazil|brasil)\b/i
-/** Places/regions that leave Brazil out ("Remote - US", "EMEA", "Europe only"). */
-const OTHER_REGION =
-  /\b(us|usa|u\.s\.|united states|canada|uk|united kingdom|europe|eu|emea|apac|asia|africa|oceania|australia|india)\b/i
-
-/** A remote job abroad that someone living in Brazil could take. */
-export function isRemoteAcceptingBrazil(job: MatchableJob): boolean {
-  const location = job.locationText?.trim() ?? ''
-  const remote = job.workMode === 'remote' || (job.workMode === null && /\bremot/i.test(location))
-  if (!remote || job.countryCode === 'BR') return false
-  if (!location) return true // remote with no restriction stated
-  if (ACCEPTS_BRAZIL.test(location)) return true
-  if (job.countryCode) return false
-  if ([...countriesMentioned(location)].some((country) => country !== 'BR')) return false
-  return !OTHER_REGION.test(location)
-}
-
 export type CompiledCriteria = {
   include: string[][]
   exclude: string[][]
@@ -120,11 +101,8 @@ export function matchesCriteria(
     return false
   }
   if (criteria.locations.size > 0) {
-    const inBrazil = (job.countryCode ?? homeCountry) === 'BR'
-    const fits =
-      (criteria.locations.has('brazil') && inBrazil) ||
-      (criteria.locations.has('remote_international') && isRemoteAcceptingBrazil(job))
-    if (!fits) return false
+    const scope = locationScope(job, homeCountry)
+    if (!scope || !criteria.locations.has(scope)) return false
   }
   return true
 }

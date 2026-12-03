@@ -4,6 +4,7 @@ import type { Container } from '../src/container.js'
 import { InvalidTokenError, type TokenVerifier } from '../src/infra/auth/token-verifier.js'
 import type { HttpClient } from '../src/infra/http/http-client.js'
 import type { Prisma } from '../src/infra/prisma.js'
+import { CompanyBoardsService } from '../src/modules/company-boards/company-boards.service.js'
 import { UsersService } from '../src/modules/identity/users.service.js'
 import { IngestionRunner } from '../src/modules/ingestion/ingestion-runner.js'
 import { RetentionService } from '../src/modules/ingestion/retention.service.js'
@@ -49,6 +50,7 @@ type TestOverrides = {
   searchRunsService?: SearchRunsService
   storageService?: StorageService
   profileService?: ProfileService
+  companyBoardsService?: CompanyBoardsService
 }
 
 /** Builds the app with fakes, for HTTP tests that must not touch the database or the network. */
@@ -62,6 +64,7 @@ export function buildTestApp({
   searchRunsService,
   storageService,
   profileService,
+  companyBoardsService,
 }: TestOverrides = {}) {
   const fakePrisma = prisma as Prisma
   const jobs = jobsService ?? new JobsService(fakePrisma)
@@ -85,6 +88,9 @@ export function buildTestApp({
       new SearchRunsService({ prisma: fakePrisma, registry, searches, runner }),
     ingestionRunner: runner,
     profileService: profileService ?? new ProfileService(fakePrisma),
+    companyBoardsService:
+      companyBoardsService ??
+      new CompanyBoardsService({ prisma: fakePrisma, http: noNetwork, searches }),
     storageService:
       storageService ??
       new StorageService({

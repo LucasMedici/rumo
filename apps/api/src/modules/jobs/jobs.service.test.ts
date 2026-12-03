@@ -499,7 +499,7 @@ describe('discoverForUser', () => {
   })
 })
 
-describe('refreshSkills', () => {
+describe('reprocessDerivedFields', () => {
   it('extracts the technologies again and writes only the jobs that changed', async () => {
     db.job.findMany
       .mockResolvedValueOnce([
@@ -508,7 +508,7 @@ describe('refreshSkills', () => {
       ])
       .mockResolvedValueOnce([])
 
-    const updated = await service.refreshSkills()
+    const updated = await service.reprocessDerivedFields()
 
     expect(updated).toBe(1)
     expect(db.job.update).toHaveBeenCalledOnce()

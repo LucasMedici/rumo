@@ -19,7 +19,7 @@ Combinado de trabalho:
 
 ## Estado atual
 
-**Etapas 0 a 5, 7 e 8 concluídas.** O Job Finder já faz o ciclo principal:
+**Etapas 0 a 5, 4.5, 7 e 8 concluídas.** O Job Finder já faz o ciclo principal:
 
 | Etapa | O que entregou |
 |---|---|
@@ -30,7 +30,8 @@ Combinado de trabalho:
 | 3 | Framework de fontes (adapters), primeiras fontes, buscas salvas, tela Descobrir |
 | 4 | Retenção e armazenamento, **busca única em várias fontes** com botão "Buscar vagas" e painel de progresso, Himalayas, sites de carreira de 14 empresas, 9 buscas prontas |
 | 7 | **Acompanhamento:** "Descartar" no Descobrir (some mesmo se as buscas a acharem de novo; filtro "Descartadas" para restaurar); status da candidatura (Salva, Candidatei, Em entrevista, Proposta, Não avançou, Desisti), data da candidatura, anotações e histórico; filtro por status com contagem em Minhas vagas |
-| 8 | **Tecnologias e perfil:** dicionário de 97 tecnologias (`contracts/skills.ts`), extraídas do cargo e da descrição de cada vaga (chips no card e no detalhe, filtro "Tecnologia" no Descobrir); tela **Perfil** com as suas tecnologias em 3 níveis (tenho experiência, estou aprendendo, quero aprender) e preferências; "Você tem X das Y tecnologias" no detalhe. Para reprocessar as vagas: `pnpm --filter @rumo/api jobs:extract-skills` |
+| 8 | **Tecnologias e perfil:** dicionário de 97 tecnologias (`contracts/skills.ts`), extraídas do cargo e da descrição de cada vaga (chips no card e no detalhe, filtro "Tecnologia" no Descobrir); tela **Perfil** com as suas tecnologias em 3 níveis (tenho experiência, estou aprendendo, quero aprender) e preferências; "Você tem X das Y tecnologias" no detalhe. Para reprocessar as vagas: `pnpm --filter @rumo/api jobs:reprocess` |
+| 4.5 | **Empresas automáticas:** os sites de carreira ficam no banco; o "Buscar vagas" lê os tópicos "Who is hiring" do Hacker News (no máximo 1x por semana) e passa a consultar sozinho as empresas com vagas que batem com as suas buscas (opção "todas as empresas ativas" na fonte). Sem tela de empresas e sem etiquetas IA/FDE, por decisão do usuário |
 | 5 | **Busca e filtros no Descobrir:** texto (cargo + empresa, sem acento), busca salva, senioridade, onde (Brasil / remoto internacional), modalidade, fonte, "só novas"; filtros na URL |
 
 **Detalhes da etapa 4:**
@@ -116,14 +117,11 @@ Abaixo, o plano original, que serve de referência.
 
 ### Próxima — a decidir
 
-Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: nota de compatibilidade de cada vaga com o perfil, com os motivos. Também estão abertas a **9 (Quality Score)**, a **6 (deduplicação entre fontes)** e a **4.5 (mais empresas e cargos de IA/FDE)**. A tela "Buscas" agora se chama **"Filtros de busca"**.
+Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: nota de compatibilidade de cada vaga com o perfil, com os motivos. Também estão abertas a **9 (Quality Score)** e a **6 (deduplicação entre fontes)**, que ganhou importância com mais empresas entrando. A tela "Buscas" agora se chama **"Filtros de busca"**.
 
 ### Depois (ordem a confirmar)
 
 - **6 — Deduplicação entre fontes:** a mesma vaga em fontes diferentes (ex.: Himalayas e o site da empresa) vira uma vaga com vários `job_listings`. A regra é conservadora: na dúvida, não fundir, e toda fusão fica rastreável. As funções puras ficam em `jobs/domain/`, com testes.
-- **4.5 — Mais empresas e cargos de IA/FDE:**
-  - descobrir boards Greenhouse, Lever e Ashby a partir do "Who is hiring" do Hacker News e do Common Crawl, e deixar o usuário colar o link do site de carreira de qualquer empresa (hoje o catálogo `companyBoards` em `contracts/sources.ts` é fixo);
-  - identificar cargos de IA/FDE pela descrição, não só pelo título.
 - **8 — Perfil e skills:** taxonomia única de skills, extração por dicionário nas vagas e perfil mínimo do usuário.
 - **9 — Job Quality Score** e **10 — Candidate Match Score:** notas independentes, cada uma com o detalhamento dos motivos. Usar o interesse do usuário em FDE e IA no Match Score.
 - **Fora do Job Finder** (não implementar sem pedido explícito): Resume Generator e Interview Simulator.

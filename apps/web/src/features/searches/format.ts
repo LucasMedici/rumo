@@ -17,16 +17,11 @@ export const SOURCE_LABELS: Record<string, string> = {
 
 export const SOURCE_DESCRIPTIONS: Record<string, string> = {
   'company-boards':
-    'Vagas direto dos sites de carreira (Greenhouse, Lever, Ashby) de empresas de IA e techs brasileiras.',
+    'Vagas direto dos sites de carreira (Greenhouse, Lever, Ashby) das empresas que você escolheu em Empresas.',
   himalayas:
     'Maior fonte de vagas remotas (~118 mil). Traz só as abertas a quem está no Brasil: do Brasil e remotas internacionais.',
   remotive: 'Vagas remotas internacionais. A fonte permite no máximo 4 buscas por dia.',
   'github-issues': 'Vagas de tecnologia publicadas pela comunidade brasileira no GitHub.',
-}
-
-export const COMPANY_GROUP_LABELS: Record<string, string> = {
-  ai: 'IA / FDE',
-  br: 'Techs BR',
 }
 
 export const GITHUB_REPO_LABELS: Record<string, string> = {

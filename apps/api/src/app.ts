@@ -6,6 +6,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod'
 import type { Container } from './container.js'
+import { companyBoardsRoutes } from './modules/company-boards/company-boards.routes.js'
 import { healthRoutes } from './modules/health/health.routes.js'
 import { identityRoutes } from './modules/identity/identity.routes.js'
 import { searchRunsRoutes } from './modules/ingestion/search-runs.routes.js'
@@ -70,6 +71,13 @@ export function buildApp(container: Container) {
   app.register(
     profileRoutes({
       profileService: container.profileService,
+      usersService: container.usersService,
+      requireAuth,
+    }),
+  )
+  app.register(
+    companyBoardsRoutes({
+      companyBoardsService: container.companyBoardsService,
       usersService: container.usersService,
       requireAuth,
     }),

@@ -65,7 +65,11 @@ export function SearchCard({ search }: { search: Search }) {
         {search.sources.map((source) => (
           <Badge key={source.key} variant="secondary">
             {SOURCE_LABELS[source.key] ?? source.key}
-            {source.key === 'company-boards' ? ` · ${source.options.boards.length}` : null}
+            {source.key === 'company-boards'
+              ? source.options.mode === 'all'
+                ? ' · todas'
+                : ` · ${source.options.boards.length}`
+              : null}
           </Badge>
         ))}
         <span className="text-muted-foreground text-xs">

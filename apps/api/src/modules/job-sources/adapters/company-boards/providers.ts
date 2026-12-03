@@ -21,6 +21,13 @@ export type ProviderJob = Pick<
 export type Provider = {
   /** The public board endpoint (meant for companies to embed their own job board). */
   url(board: string): string
+  /** A lighter request listing the same jobs (no descriptions), to check a company quickly. */
+  checkUrl(board: string): string
+  /** The company's job board page, for people. */
+  pageUrl(board: string): string
+  /** Where the provider tells the company's official name (when it does). */
+  nameUrl?(board: string): string
+  name?(response: unknown): string | null
   /** The jobs in the response (unknown items: each one is validated on its own). */
   jobs(response: unknown): unknown[]
   /** The job's id inside the board. */
@@ -60,6 +67,13 @@ function unescapeHtml(text: string): string {
 
 export const greenhouse: Provider = {
   url: (board) => `https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true`,
+  checkUrl: (board) => `https://boards-api.greenhouse.io/v1/boards/${board}/jobs`,
+  pageUrl: (board) => `https://job-boards.greenhouse.io/${board}`,
+  nameUrl: (board) => `https://boards-api.greenhouse.io/v1/boards/${board}`,
+  name: (response) => {
+    const name = (response as { name?: unknown } | null)?.name
+    return typeof name === 'string' && name.trim() ? name.trim() : null
+  },
   jobs: (response) => z.object({ jobs: z.array(z.unknown()) }).parse(response).jobs,
   id: (job) => String((job as { id?: unknown }).id ?? ''),
   parse(raw) {
@@ -119,6 +133,8 @@ const LEVER_INTERVALS: Record<string, 'hour' | 'month' | 'year'> = {
 
 export const lever: Provider = {
   url: (board) => `https://api.lever.co/v0/postings/${board}?mode=json`,
+  checkUrl: (board) => `https://api.lever.co/v0/postings/${board}?mode=json`,
+  pageUrl: (board) => `https://jobs.lever.co/${board}`,
   jobs: (response) => z.array(z.unknown()).parse(response),
   id: (job) => String((job as { id?: unknown }).id ?? ''),
   parse(raw) {
@@ -212,6 +228,8 @@ const ASHBY_INTERVALS: Record<string, 'hour' | 'month' | 'year'> = {
 
 export const ashby: Provider = {
   url: (board) => `https://api.ashbyhq.com/posting-api/job-board/${board}?includeCompensation=true`,
+  checkUrl: (board) => `https://api.ashbyhq.com/posting-api/job-board/${board}`,
+  pageUrl: (board) => `https://jobs.ashbyhq.com/${board}`,
   jobs: (response) => z.object({ jobs: z.array(z.unknown()) }).parse(response).jobs,
   id: (job) => String((job as { id?: unknown }).id ?? ''),
   parse(raw) {

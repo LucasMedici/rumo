@@ -2,6 +2,7 @@ import { searchCriteriaSchema } from '@rumo/contracts'
 import { describe, expect, it, vi } from 'vitest'
 import type { Prisma } from '../../infra/prisma.js'
 import { ConflictError } from '../../shared/errors.js'
+import { createCompanyBoardsAdapter } from '../job-sources/adapters/company-boards/company-boards.adapter.js'
 import { createGithubIssuesAdapter } from '../job-sources/adapters/github-issues/github-issues.adapter.js'
 import { remotiveAdapter } from '../job-sources/adapters/remotive/remotive.adapter.js'
 import { createSourceRegistry } from '../job-sources/core/registry.js'
@@ -24,7 +25,11 @@ const nodeSearch: RunnableSearch = {
 
 type RunData = { sourceKey: string; status?: string; nextRunAt?: Date }
 
-function setup({ lastRuns = {} as Record<string, Date>, searches = [nodeSearch] } = {}) {
+function setup({
+  lastRuns = {} as Record<string, Date>,
+  searches = [nodeSearch],
+  activeBoards = [] as string[],
+} = {}) {
   const calls: string[] = []
   let counter = 0
   const prisma = {
@@ -64,6 +69,7 @@ function setup({ lastRuns = {} as Record<string, Date>, searches = [nodeSearch] 
       findFirst: vi.fn(async () => null),
     },
   }
+  Object.assign(prisma.ingestionRun, { update: vi.fn(async (_args: unknown) => ({})) })
   const searchesService = {
     findRunnable: vi.fn(async () => searches),
     markRun: vi.fn(async () => {}),
@@ -81,16 +87,58 @@ function setup({ lastRuns = {} as Record<string, Date>, searches = [nodeSearch] 
   const service = new SearchRunsService({
     prisma: prisma as unknown as Prisma,
     // Registry order = run order: Remotive first, then GitHub.
-    registry: createSourceRegistry([remotiveAdapter, createGithubIssuesAdapter()]),
+    registry: createSourceRegistry([
+      remotiveAdapter,
+      createGithubIssuesAdapter(),
+      createCompanyBoardsAdapter({ directory: { describe: async () => [] } }),
+    ]),
     searches: searchesService,
     runner,
     retention,
+    companyBoards: {
+      activeBoardIds: vi.fn(async () => activeBoards),
+      discoverIfDue: vi.fn(async (_userId: string, report: (stage: string) => void) => {
+        report('Procurando empresas novas no Hacker News')
+        return 0
+      }),
+    },
     now: () => NOW,
   })
   return { service, prisma, searchesService, runner, calls }
 }
 
 describe('SearchRunsService.start', () => {
+  it('finds new companies first, then turns "all active companies" into the active boards', async () => {
+    const withAll: RunnableSearch = {
+      ...nodeSearch,
+      sources: [{ key: 'company-boards', options: { mode: 'all', boards: [] } }],
+    }
+    const ctx = setup({ searches: [withAll], activeBoards: ['ashby:openai', 'greenhouse:stone'] })
+
+    await ctx.service.start(USER_ID, {})
+    await vi.waitFor(() => expect(ctx.runner.executeBatch).toHaveBeenCalled())
+
+    expect(ctx.runner.executeBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        searches: [
+          expect.objectContaining({
+            sources: [
+              {
+                key: 'company-boards',
+                options: { mode: 'selected', boards: ['ashby:openai', 'greenhouse:stone'] },
+              },
+            ],
+          }),
+        ],
+      }),
+    )
+    // The discovery progress shows on the company career sites source, then it goes back in line.
+    const stages = (
+      ctx.prisma.ingestionRun as unknown as { update: ReturnType<typeof vi.fn> }
+    ).update.mock.calls.map(([args]) => (args as { data: { stage: string | null } }).data.stage)
+    expect(stages).toEqual(['Procurando empresas novas no Hacker News', null])
+  })
+
   it('creates a batch with one run per source (registry order) and runs it in the background', async () => {
     const ctx = setup()
 

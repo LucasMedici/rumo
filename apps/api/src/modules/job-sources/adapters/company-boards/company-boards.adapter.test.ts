@@ -1,14 +1,39 @@
 import type { CompanyBoardsOptions } from '@rumo/contracts'
 import { describe, expect, it, vi } from 'vitest'
 import { type HttpClient, HttpError } from '../../../../infra/http/http-client.js'
+import type { BoardInfo } from '../../../company-boards/company-board-directory.js'
 import { sourceJobSchema } from '../../../jobs/domain/source-job.js'
 import type { FetchQuery, RawPosting } from '../../core/adapter.js'
 import ashbyFixture from './__fixtures__/ashby-job-board.json' with { type: 'json' }
 import greenhouseFixture from './__fixtures__/greenhouse-jobs.json' with { type: 'json' }
 import leverFixture from './__fixtures__/lever-postings.json' with { type: 'json' }
-import { createCompanyBoardsAdapter } from './company-boards.adapter.js'
+import { createCompanyBoardsAdapter, titleize } from './company-boards.adapter.js'
 
-const adapter = createCompanyBoardsAdapter({ pauseMs: 0 })
+/** The boards "Empresas" knows (the directory reads them from the database). */
+const known: BoardInfo[] = [
+  { id: 'ashby:openai', provider: 'ashby', slug: 'openai', name: 'OpenAI', countryCode: null },
+  {
+    id: 'greenhouse:anthropic',
+    provider: 'greenhouse',
+    slug: 'anthropic',
+    name: 'Anthropic',
+    countryCode: null,
+  },
+  {
+    id: 'lever:palantir',
+    provider: 'lever',
+    slug: 'palantir',
+    name: 'Palantir',
+    countryCode: null,
+  },
+  { id: 'greenhouse:vtex', provider: 'greenhouse', slug: 'vtex', name: 'VTEX', countryCode: 'BR' },
+]
+const directory = {
+  describe: vi.fn(async (ids: string[]) =>
+    ids.flatMap((id) => known.filter((board) => board.id === id)),
+  ),
+}
+const adapter = createCompanyBoardsAdapter({ directory, pauseMs: 0 })
 
 async function collect(iterable: AsyncIterable<RawPosting>) {
   const items: RawPosting[] = []
@@ -18,15 +43,17 @@ async function collect(iterable: AsyncIterable<RawPosting>) {
 
 const query = (...boards: CompanyBoardsOptions['boards'][]): FetchQuery<CompanyBoardsOptions> => ({
   terms: ['engineer'],
-  options: boards.map((list) => ({ boards: list })),
+  options: boards.map((list) => ({ mode: 'selected' as const, boards: list })),
   postedAfter: new Date('2026-11-01'),
 })
 
-const normalize = (board: string, job: unknown) =>
-  sourceJobSchema.parse(adapter.normalize({ externalId: 'x', payload: { board, job } }))
+const normalize = (board: string, job: unknown, company?: string, country: string | null = null) =>
+  sourceJobSchema.parse(
+    adapter.normalize({ externalId: 'x', payload: { board, company, country, job } }),
+  )
 
 describe('company boards adapter: fetch', () => {
-  it('fetches the union of the boards of every search, once each, from the public endpoints', async () => {
+  it('fetches the union of the boards of every search, once each, in the order asked', async () => {
     const responses: Record<string, unknown> = {
       'boards-api.greenhouse.io': greenhouseFixture,
       'api.ashbyhq.com': ashbyFixture,
@@ -45,20 +72,30 @@ describe('company boards adapter: fetch', () => {
       ),
     )
 
+    expect(directory.describe).toHaveBeenCalledWith([
+      'greenhouse:anthropic',
+      'lever:palantir',
+      'ashby:openai',
+    ])
     expect(getJson.mock.calls.map(([url]) => String(url))).toEqual([
-      'https://api.ashbyhq.com/posting-api/job-board/openai?includeCompensation=true',
       'https://boards-api.greenhouse.io/v1/boards/anthropic/jobs?content=true',
       'https://api.lever.co/v0/postings/palantir?mode=json',
+      'https://api.ashbyhq.com/posting-api/job-board/openai?includeCompensation=true',
     ])
     expect(report.mock.calls.map(([stage]) => stage)).toEqual([
-      'OpenAI (1 de 3)',
-      'Anthropic (2 de 3)',
-      'Palantir (3 de 3)',
+      'Anthropic (1 de 3)',
+      'Palantir (2 de 3)',
+      'OpenAI (3 de 3)',
     ])
     expect(postings).toHaveLength(
       ashbyFixture.jobs.length + greenhouseFixture.jobs.length + leverFixture.length,
     )
-    expect(postings[0]?.externalId).toBe(`ashby:openai:${ashbyFixture.jobs[0]?.id}`)
+    expect(postings[0]?.externalId).toBe(`greenhouse:anthropic:${greenhouseFixture.jobs[0]?.id}`)
+    expect(postings[0]?.payload).toMatchObject({
+      board: 'greenhouse:anthropic',
+      company: 'Anthropic',
+      country: null,
+    })
   })
 
   it('skips a board that no longer exists (404) and keeps going', async () => {
@@ -96,7 +133,7 @@ describe('company boards adapter: fetch', () => {
 
 describe('company boards adapter: normalize (real payloads, 2026-11-29)', () => {
   it('Greenhouse: unescapes the HTML description and finds the country in the location', () => {
-    const job = normalize('greenhouse:anthropic', greenhouseFixture.jobs[0])
+    const job = normalize('greenhouse:anthropic', greenhouseFixture.jobs[0], 'Anthropic')
     expect(job).toMatchObject({
       title: 'Forward Deployed Engineer',
       companyName: 'Anthropic',
@@ -110,7 +147,7 @@ describe('company boards adapter: normalize (real payloads, 2026-11-29)', () => 
   })
 
   it('Greenhouse: a Brazilian company job without a country ("Remoto") is remote in Brazil', () => {
-    expect(normalize('greenhouse:stone', greenhouseFixture.jobs[1])).toMatchObject({
+    expect(normalize('greenhouse:stone', greenhouseFixture.jobs[1], 'Stone', 'BR')).toMatchObject({
       companyName: 'Stone',
       locationText: 'Remoto',
       countryCode: 'BR',
@@ -120,13 +157,13 @@ describe('company boards adapter: normalize (real payloads, 2026-11-29)', () => 
   })
 
   it('Ashby: salary, work mode, contract and country from the structured fields', () => {
-    expect(normalize('ashby:openai', ashbyFixture.jobs[0])).toMatchObject({
+    expect(normalize('ashby:openai', ashbyFixture.jobs[0], 'OpenAI')).toMatchObject({
       companyName: 'OpenAI',
       countryCode: 'US',
       employmentType: 'full_time',
       salary: { currency: 'USD', period: 'year' },
     })
-    expect(normalize('ashby:cognition', ashbyFixture.jobs[1])).toMatchObject({
+    expect(normalize('ashby:cognition', ashbyFixture.jobs[1], 'Cognition')).toMatchObject({
       title: 'Forward Deployed Engineer - LATAM',
       countryCode: 'BR',
       workMode: 'onsite',
@@ -134,7 +171,7 @@ describe('company boards adapter: normalize (real payloads, 2026-11-29)', () => 
   })
 
   it('Lever: ISO country, work mode and the job page as the source link', () => {
-    expect(normalize('lever:palantir', leverFixture[0])).toMatchObject({
+    expect(normalize('lever:palantir', leverFixture[0], 'Palantir')).toMatchObject({
       title: 'Forward Deployed AI Engineer',
       companyName: 'Palantir',
       countryCode: 'US',
@@ -143,6 +180,11 @@ describe('company boards adapter: normalize (real payloads, 2026-11-29)', () => 
       sourceUrl: leverFixture[0]?.hostedUrl,
       applyUrl: leverFixture[0]?.applyUrl,
     })
+  })
+
+  it('names a board without a known name after its slug', () => {
+    expect(normalize('lever:palantir', leverFixture[0]).companyName).toBe('Palantir')
+    expect(titleize('scale-ai')).toBe('Scale Ai')
   })
 
   it('rejects a payload from an unknown board', () => {

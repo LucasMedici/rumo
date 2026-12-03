@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { boardIdSchema } from './company-boards.ts'
 import { seniorities, workModes } from './jobs.ts'
 
 // ─── Sources ─────────────────────────────────────────────────────────────────────────────
@@ -20,40 +21,18 @@ export const remotiveOptionsSchema = z.object({})
 export type RemotiveOptions = z.infer<typeof remotiveOptionsSchema>
 
 /**
- * Company career sites on public ATS job boards (checked 2026-11-29). `id` = "<provider>:<board>":
- * Greenhouse `boards-api.greenhouse.io/v1/boards/<board>`, Lever `api.lever.co/v0/postings/<board>`,
- * Ashby `api.ashbyhq.com/posting-api/job-board/<board>`. Growing this list is stage 4.5.
+ * Company career sites: every company the user has active in "Empresas" (new ones included), or
+ * only some of them. Searches saved before stage 4.5 have `boards` only: they are "selected".
  */
-export const companyBoards = [
-  { id: 'ashby:openai', name: 'OpenAI', group: 'ai' },
-  { id: 'greenhouse:anthropic', name: 'Anthropic', group: 'ai' },
-  { id: 'greenhouse:databricks', name: 'Databricks', group: 'ai' },
-  { id: 'lever:palantir', name: 'Palantir', group: 'ai' },
-  { id: 'ashby:cognition', name: 'Cognition', group: 'ai' },
-  { id: 'ashby:decagon', name: 'Decagon', group: 'ai' },
-  { id: 'greenhouse:gleanwork', name: 'Glean', group: 'ai' },
-  { id: 'greenhouse:scaleai', name: 'Scale AI', group: 'ai' },
-  { id: 'ashby:cohere', name: 'Cohere', group: 'ai' },
-  { id: 'ashby:nubank', name: 'Nubank', group: 'br' },
-  { id: 'greenhouse:stone', name: 'Stone', group: 'br' },
-  { id: 'greenhouse:quintoandar', name: 'QuintoAndar', group: 'br' },
-  { id: 'greenhouse:ebanx', name: 'EBANX', group: 'br' },
-  { id: 'greenhouse:vtex', name: 'VTEX', group: 'br' },
-] as const
-export type CompanyBoard = (typeof companyBoards)[number]
-export type CompanyBoardId = CompanyBoard['id']
-export const companyBoardIds = companyBoards.map((board) => board.id) as [
-  CompanyBoardId,
-  ...CompanyBoardId[],
-]
-
-export const companyBoardsOptionsSchema = z.object({
-  boards: z
-    .array(z.enum(companyBoardIds))
-    .min(1)
-    .max(companyBoardIds.length)
-    .default([...companyBoardIds]),
-})
+export const companyBoardsOptionsSchema = z
+  .object({
+    mode: z.enum(['all', 'selected']).default('selected'),
+    boards: z.array(boardIdSchema).max(500).default([]),
+  })
+  .refine((options) => options.mode === 'all' || options.boards.length > 0, {
+    message: 'Choose at least one company',
+    path: ['boards'],
+  })
 export type CompanyBoardsOptions = z.infer<typeof companyBoardsOptionsSchema>
 
 /** Himalayas: no options (always asks for jobs open to people in Brazil). */
@@ -74,7 +53,7 @@ export const searchSourceSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('himalayas'), options: himalayasOptionsSchema.default({}) }),
   z.object({
     key: z.literal('company-boards'),
-    options: companyBoardsOptionsSchema.default({ boards: [...companyBoardIds] }),
+    options: companyBoardsOptionsSchema.default({ mode: 'all', boards: [] }),
   }),
   z.object({ key: z.literal('remotive'), options: remotiveOptionsSchema.default({}) }),
   z.object({

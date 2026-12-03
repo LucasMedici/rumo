@@ -2,8 +2,6 @@
 
 import {
   type CreateSearchInput,
-  companyBoardIds,
-  companyBoards,
   createSearchSchema,
   githubJobRepos,
   type Search,
@@ -17,10 +15,10 @@ import { FormField } from '@/components/form/form-field'
 import { FormMessage } from '@/components/form/form-message'
 import { TextareaField } from '@/components/form/textarea-field'
 import { Button } from '@/components/ui/button'
+import { useCompanyBoards } from '@/features/companies/api'
 import { ApiError } from '@/lib/api-client'
 import { SENIORITY_LABELS, WORK_MODE_LABELS } from '../../jobs/format'
 import {
-  COMPANY_GROUP_LABELS,
   GITHUB_REPO_LABELS,
   LOCATION_HINTS,
   LOCATION_LABELS,
@@ -49,9 +47,8 @@ export function SearchForm({ search, submitLabel, onSubmit, onCancel }: Props) {
     new Set(search?.sources.map((source) => source.key) ?? sourceKeys),
   )
   const criteria = search?.criteria
-  const chosenBoards =
-    search?.sources.find((source) => source.key === 'company-boards')?.options.boards ??
-    companyBoardIds
+  const companyOptions = search?.sources.find((source) => source.key === 'company-boards')?.options
+  const [companyMode, setCompanyMode] = useState<'all' | 'selected'>(companyOptions?.mode ?? 'all')
   const githubRepos =
     search?.sources.find((source) => source.key === 'github-issues')?.options.repos ??
     githubJobRepos
@@ -166,20 +163,12 @@ export function SearchForm({ search, submitLabel, onSubmit, onCancel }: Props) {
               </span>
             </label>
             {key === 'company-boards' && sources.has(key) ? (
-              <div className="mt-3 grid gap-4 pl-7">
-                {Object.entries(COMPANY_GROUP_LABELS).map(([group, label], index, groups) => (
-                  <CheckChips
-                    key={group}
-                    name="companyBoards"
-                    legend={label}
-                    options={companyBoards
-                      .filter((board) => board.group === group)
-                      .map((board) => ({ value: board.id, label: board.name }))}
-                    defaultValue={chosenBoards}
-                    errors={index === groups.length - 1 ? errors.companyBoards : undefined}
-                  />
-                ))}
-              </div>
+              <CompanyChoice
+                mode={companyMode}
+                onModeChange={setCompanyMode}
+                chosen={companyOptions?.boards ?? []}
+                errors={errors.companyBoards}
+              />
             ) : null}
             {key === 'github-issues' && sources.has(key) ? (
               <div className="mt-3 pl-7">
@@ -213,13 +202,79 @@ export function SearchForm({ search, submitLabel, onSubmit, onCancel }: Props) {
   )
 }
 
+/** Company career sites: every active company ("Empresas") or only some of them. */
+function CompanyChoice({
+  mode,
+  onModeChange,
+  chosen,
+  errors,
+}: {
+  mode: 'all' | 'selected'
+  onModeChange: (mode: 'all' | 'selected') => void
+  chosen: string[]
+  errors: string[] | undefined
+}) {
+  const { data } = useCompanyBoards()
+  const active = data?.items.filter((board) => board.status === 'active') ?? []
+  // Companies chosen before and no longer active stay listed, so the choice is not lost.
+  const options = [
+    ...active.map((board) => ({ value: board.boardId, label: board.name })),
+    ...chosen
+      .filter((id) => !active.some((board) => board.boardId === id))
+      .map((id) => ({ value: id, label: id.split(':')[1] ?? id })),
+  ]
+
+  return (
+    <div className="mt-3 grid gap-3 pl-7">
+      <fieldset className="grid gap-2">
+        <legend className="sr-only">Quais empresas</legend>
+        {(
+          [
+            ['all', `Todas as empresas ativas${data ? ` (${active.length})` : ''}`],
+            ['selected', 'Escolher empresas'],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="companyMode"
+              value={value}
+              checked={mode === value}
+              onChange={() => onModeChange(value)}
+              className="size-4 accent-primary"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {mode === 'all' ? (
+        <p className="text-muted-foreground text-xs">
+          As 14 empresas do Rumo e as que ele encontra sozinho no Hacker News (com vagas que batem
+          com as suas buscas) entram nesta busca.
+        </p>
+      ) : (
+        <CheckChips
+          name="companyBoards"
+          legend="Empresas"
+          options={options}
+          defaultValue={chosen}
+          errors={errors}
+        />
+      )}
+    </div>
+  )
+}
+
 function readForm(data: FormData) {
   const text = (key: string) => String(data.get(key) ?? '')
   const all = (key: string) => data.getAll(key).map(String)
   // Plain values: the shared schema validates (and types) them.
   const optionsFor: Record<string, () => object> = {
     'github-issues': () => ({ repos: all('githubRepos') }),
-    'company-boards': () => ({ boards: all('companyBoards') }),
+    'company-boards': () => ({
+      mode: String(data.get('companyMode') ?? 'all'),
+      boards: data.get('companyMode') === 'selected' ? all('companyBoards') : [],
+    }),
   }
   const sources = all('sources').map((key) => ({ key, options: optionsFor[key]?.() ?? {} }))
   return {

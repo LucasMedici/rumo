@@ -3,6 +3,8 @@ import { SupabaseTokenVerifier } from './infra/auth/supabase-token-verifier.js'
 import type { TokenVerifier } from './infra/auth/token-verifier.js'
 import { createHttpClient } from './infra/http/http-client.js'
 import { createPrisma, type Prisma } from './infra/prisma.js'
+import { CompanyBoardDirectory } from './modules/company-boards/company-board-directory.js'
+import { CompanyBoardsService } from './modules/company-boards/company-boards.service.js'
 import { UsersService } from './modules/identity/users.service.js'
 import { IngestionRunner } from './modules/ingestion/ingestion-runner.js'
 import { RetentionService } from './modules/ingestion/retention.service.js'
@@ -28,6 +30,7 @@ export type Container = {
   ingestionRunner: IngestionRunner
   storageService: StorageService
   profileService: ProfileService
+  companyBoardsService: CompanyBoardsService
   dispose(): Promise<void>
 }
 
@@ -40,7 +43,7 @@ export function createContainer(env: Env): Container {
   // Order = order in the progress panel (the biggest source first).
   const registry = createSourceRegistry([
     createHimalayasAdapter({ apiKey: env.HIMALAYAS_API_KEY }),
-    createCompanyBoardsAdapter(),
+    createCompanyBoardsAdapter({ directory: new CompanyBoardDirectory(prisma) }),
     remotiveAdapter,
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
@@ -55,10 +58,12 @@ export function createContainer(env: Env): Container {
   }
   const retention = new RetentionService({ prisma, jobs: jobsService, policy: retentionPolicy })
   const searchesService = new SearchesService({ prisma, registry, jobs: jobsService })
+  const http = createHttpClient()
+  const companyBoardsService = new CompanyBoardsService({ prisma, http, searches: searchesService })
   const ingestionRunner = new IngestionRunner({
     prisma,
     registry,
-    http: createHttpClient(),
+    http,
     jobs: jobsService,
     retention: retentionPolicy,
   })
@@ -76,7 +81,9 @@ export function createContainer(env: Env): Container {
       searches: searchesService,
       runner: ingestionRunner,
       retention,
+      companyBoards: companyBoardsService,
     }),
+    companyBoardsService,
     ingestionRunner,
     profileService: new ProfileService(prisma),
     storageService: new StorageService({

@@ -162,12 +162,15 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
 - [ ] **Vagas de sites de carreira apagadas após 60 dias mesmo abertas** (2026-11-29): a regra "60 dias depois
   de encontrada" vale para todas as fontes; num site de empresa a vaga pode seguir aberta, e na busca seguinte
   volta como "Nova". Avaliar isentar fontes `alwaysCurrent` dessa regra (ficam só "30 dias sem aparecer").
-- [ ] **Empresas escolhidas pelo usuário** (2026-11-29): hoje a fonte "Sites das empresas" usa um catálogo fixo
-  (`companyBoards` em `contracts/sources.ts`, 14 empresas). Permitir colar o link do site de carreira
-  (Greenhouse/Lever/Ashby) de qualquer empresa — junto com a descoberta automática (etapa 4.5).
+- [ ] **Empresas: colar link e ignorar** (2026-12-03): a etapa 4.5 deixou as empresas automáticas, sem tela (decisão do
+  usuário). Ficaram de fora: colar o link do site de carreira de uma empresa específica e ignorar uma empresa que só
+  traz ruído. Se fizer falta, entra dentro de "Filtros de busca" (o `parseBoardUrl` já existe).
+- [ ] **Descoberta de empresas: mais fontes e controle persistente** (2026-12-03): hoje só o "Who is hiring" do HN, com
+  o limite de 1x por semana guardado em memória (reiniciar a API libera uma nova procura). Ideias: Common Crawl (milhares
+  de boards, muito ruído), guardar a data da última procura no banco, e desativar sozinho empresas que passam semanas
+  sem vagas que batem com as buscas (cada empresa ativa é um download por busca).
 - [ ] **Chave da Himalayas** (opcional, grátis em himalayas.app/signup/developer): sem chave os limites não são
   publicados; com chave, 60 req/min. Configurar `HIMALAYAS_API_KEY` se aparecer erro 429 nas buscas.
-- [ ] ~~Descoberta automática de boards ATS~~ → **movida para o roadmap (etapa 4.5)**.
 - [ ] **Ingestão de alertas por e-mail** (LinkedIn, Gupy, Indeed, Glassdoor) — o único caminho limpo para
   LinkedIn e Gupy (ver `docs/research/fontes-de-vagas.md`, seção C). Desenho recomendado: filtro no Gmail →
   encaminha para um endereço do Rumo no Cloudflare Email Routing → Worker extrai cargo, empresa, local e link →

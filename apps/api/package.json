@@ -15,7 +15,7 @@
     "db:studio": "prisma studio",
     "test": "vitest run",
     "test:watch": "vitest",
-    "jobs:extract-skills": "tsx --env-file-if-exists=.env scripts/extract-skills.ts"
+    "jobs:reprocess": "tsx --env-file-if-exists=.env scripts/reprocess-jobs.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

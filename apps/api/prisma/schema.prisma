@@ -32,6 +32,7 @@ model User {
   dismissedJobs    DismissedJob[]
   profile          UserProfile?
   skills           UserSkill[]
+  companyBoards    UserCompanyBoard[]
 
   @@map("users")
 }
@@ -305,6 +306,66 @@ model ApplicationEvent {
 
   @@index([userId, jobId, createdAt])
   @@map("application_events")
+}
+
+// ─── Company career sites (source "company-boards") ──────────────────────────────────────
+
+/// Where Rumo learned about a company's career site.
+enum CompanyBoardOrigin {
+  catalog
+  hacker_news
+  user
+
+  @@map("company_board_origin")
+}
+
+/// A company's public job board on an ATS (a global fact: "Anthropic uses Greenhouse/anthropic").
+model CompanyBoard {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  /// greenhouse | lever | ashby
+  provider      String
+  /// The company's id on the provider ("anthropic" in job-boards.greenhouse.io/anthropic)
+  slug          String
+  name          String
+  /// Where the company is: a job that doesn't say its country is assumed to be there (ISO 3166-1)
+  countryCode   String?            @map("country_code") @db.Char(2)
+  origin        CompanyBoardOrigin
+  /// Open jobs at the last check
+  openJobs      Int?               @map("open_jobs")
+  lastCheckedAt DateTime?          @map("last_checked_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users UserCompanyBoard[]
+
+  @@unique([provider, slug])
+  @@map("company_boards")
+}
+
+/// A user's choice about a company: fetched in their searches (active), suggested or ignored.
+enum CompanyBoardStatus {
+  suggested
+  active
+  ignored
+
+  @@map("company_board_status")
+}
+
+model UserCompanyBoard {
+  userId       String             @map("user_id") @db.Uuid
+  boardId      String             @map("board_id") @db.Uuid
+  status       CompanyBoardStatus
+  /// Open jobs that fit the user's searches, at the last check
+  matchingJobs Int?               @map("matching_jobs")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board CompanyBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, boardId])
+  @@index([boardId])
+  @@map("user_company_boards")
 }
 
 // ─── Searches and ingestion ──────────────────────────────────────────────────────────────

@@ -414,10 +414,10 @@ export class JobsService {
   }
 
   /**
-   * Extracts the technologies of every job again (after the catalog changes, or to fill jobs
-   * stored before the extraction existed). Writes only the jobs whose technologies changed.
+   * Extracts the technologies of every job again (after the catalog changes, or for jobs stored
+   * before the extraction existed). Writes only the jobs that changed.
    */
-  async refreshSkills(onProgress?: (done: number) => void): Promise<number> {
+  async reprocessDerivedFields(onProgress?: (done: number) => void): Promise<number> {
     let cursor: string | undefined
     let updated = 0
     let done = 0
@@ -430,9 +430,9 @@ export class JobsService {
       })
       if (page.length === 0) return updated
       for (const job of page) {
-        const skills = extractSkills(job.title, job.description)
-        if (skills.join(',') !== job.skills.join(',')) {
-          await this.prisma.job.update({ where: { id: job.id }, data: { skills } })
+        const derived = derivedFields(job.title, job.description)
+        if (derived.skills.join(',') !== job.skills.join(',')) {
+          await this.prisma.job.update({ where: { id: job.id }, data: derived })
           updated++
         }
       }
@@ -482,6 +482,11 @@ export class JobsService {
     if (!job) throw new NotFoundError('Job')
     return job
   }
+}
+
+/** What Rumo derives from a job's texts: the technologies it asks for. */
+function derivedFields(title: string, description: string) {
+  return { skills: extractSkills(title, description) }
 }
 
 /** How many jobs ask for each technology, most common first. */
@@ -596,7 +601,7 @@ async function upsertCompany(tx: Tx, rawName: string): Promise<string> {
 function toCreateData(input: ImportJobInput) {
   return {
     title: input.title,
-    skills: extractSkills(input.title, input.description),
+    ...derivedFields(input.title, input.description),
     description: input.description,
     applyUrl: input.applyUrl ?? null,
     locationText: input.locationText ?? null,
@@ -628,7 +633,7 @@ function toSourceJobData(input: SourceJob) {
     salaryPeriod: input.salary?.period ?? null,
     postedAt: input.postedAt,
     expiresAt: input.expiresAt ?? null,
-    skills: extractSkills(input.title, input.description),
+    ...derivedFields(input.title, input.description),
   }
 }
 

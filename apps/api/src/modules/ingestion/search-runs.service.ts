@@ -7,9 +7,10 @@ import {
 import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { ConflictError } from '../../shared/errors.js'
+import type { CompanyBoardsService } from '../company-boards/company-boards.service.js'
 import type { SourceRegistry } from '../job-sources/core/registry.js'
 import { isUniqueViolation } from '../jobs/jobs.service.js'
-import type { SearchesService } from '../searches/searches.service.js'
+import type { RunnableSearch, SearchesService } from '../searches/searches.service.js'
 import { type BatchToRun, emptyStats, type IngestionRunner } from './ingestion-runner.js'
 import type { RetentionService } from './retention.service.js'
 
@@ -32,6 +33,8 @@ export class SearchRunsService {
       registry: SourceRegistry
       searches: Pick<SearchesService, 'findRunnable' | 'markRun'>
       runner: Pick<IngestionRunner, 'executeBatch'>
+      /** Finds new companies and resolves "all active companies" (company career sites). */
+      companyBoards?: Pick<CompanyBoardsService, 'activeBoardIds' | 'discoverIfDue'>
       /** Cleans old data before each batch (the only moment the database grows). */
       retention?: Pick<RetentionService, 'purgeQuietly'>
       now?: () => Date
@@ -95,13 +98,40 @@ export class SearchRunsService {
 
     const runs = batch.runs.filter((run) => run.status === 'running')
     if (runs.length > 0) {
-      void this.runInBackground({
+      void this.runInBackground(userId, {
         id: batch.id,
         searches,
         runs: runs.map((run) => ({ id: run.id, sourceKey: run.sourceKey })),
       })
     }
     return toBatch(batch)
+  }
+
+  /**
+   * "All active companies" (company career sites) becomes the user's active boards right now, so
+   * a company approved in "Empresas" joins the searches without editing them. A search left
+   * without companies drops that source.
+   */
+  private async withActiveCompanies(
+    userId: string,
+    searches: RunnableSearch[],
+  ): Promise<RunnableSearch[]> {
+    const usesAll = searches.some((search) =>
+      search.sources.some(
+        (source) => source.key === 'company-boards' && source.options.mode === 'all',
+      ),
+    )
+    if (!usesAll || !this.deps.companyBoards) return searches
+    const active = await this.deps.companyBoards.activeBoardIds(userId)
+    return searches.map((search) => ({
+      ...search,
+      sources: search.sources.flatMap((source) => {
+        if (source.key !== 'company-boards' || source.options.mode !== 'all') return [source]
+        return active.length > 0
+          ? [{ ...source, options: { mode: 'selected' as const, boards: active } }]
+          : []
+      }),
+    }))
   }
 
   /** The user's most recent batch (the progress panel polls it while it runs). */
@@ -114,9 +144,35 @@ export class SearchRunsService {
     return batch ? toBatch(batch) : null
   }
 
-  private async runInBackground(batch: BatchToRun): Promise<void> {
+  private async runInBackground(userId: string, batch: BatchToRun): Promise<void> {
     await this.deps.retention?.purgeQuietly() // never throws
-    await this.deps.runner.executeBatch(batch) // never throws
+    await this.discoverCompanies(userId, batch)
+    const searches = await this.withActiveCompanies(userId, batch.searches)
+    await this.deps.runner.executeBatch({ ...batch, searches }) // never throws
+  }
+
+  /**
+   * Before fetching the company career sites, finds new companies in Hacker News (at most once a
+   * week) for the searches that use "all active companies". The progress shows on that source.
+   */
+  private async discoverCompanies(userId: string, batch: BatchToRun): Promise<void> {
+    const run = batch.runs.find((candidate) => candidate.sourceKey === 'company-boards')
+    const usesAll = batch.searches.some((search) =>
+      search.sources.some(
+        (source) => source.key === 'company-boards' && source.options.mode === 'all',
+      ),
+    )
+    if (!run || !usesAll || !this.deps.companyBoards) return
+
+    const { prisma } = this.deps
+    const setStage = (stage: string | null) =>
+      prisma.ingestionRun.update({ where: { id: run.id }, data: { stage } }).catch(() => {})
+    try {
+      await this.deps.companyBoards.discoverIfDue(userId, (stage) => void setStage(stage))
+    } catch {
+      // Never stops the search (discoverIfDue already logs).
+    }
+    await setStage(null) // back in the queue until its turn
   }
 
   /** When the source may be fetched again, or null if it can run now. */

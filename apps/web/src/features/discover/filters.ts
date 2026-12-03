@@ -1,4 +1,11 @@
-import { searchLocations, seniorities, sourceKeys, UNKNOWN, workModes } from '@rumo/contracts'
+import {
+  searchLocations,
+  seniorities,
+  skillSlugs,
+  sourceKeys,
+  UNKNOWN,
+  workModes,
+} from '@rumo/contracts'
 
 /** Filters of "Descobrir", kept in the URL so reloading or sharing the link keeps them. */
 export type DiscoverFilters = {
@@ -8,6 +15,8 @@ export type DiscoverFilters = {
   workMode: string[]
   location: string[]
   source: string[]
+  /** Technologies the job must ask for (all of them). */
+  skill: string[]
   /** Only the jobs found by the latest "Buscar vagas" ("Nova"). */
   newOnly: boolean
   /** Only the dismissed jobs (to restore one); otherwise they are hidden. */
@@ -21,6 +30,7 @@ export const EMPTY_FILTERS: DiscoverFilters = {
   workMode: [],
   location: [],
   source: [],
+  skill: [],
   newOnly: false,
   dismissed: false,
 }
@@ -33,6 +43,7 @@ const KEYS = {
   workMode: 'modalidade',
   location: 'onde',
   source: 'fonte',
+  skill: 'tecnologia',
   newOnly: 'novas',
   dismissed: 'descartadas',
 } as const
@@ -42,6 +53,7 @@ const ALLOWED = {
   workMode: new Set<string>([...workModes, UNKNOWN]),
   location: new Set<string>(searchLocations),
   source: new Set<string>(sourceKeys),
+  skill: new Set<string>(skillSlugs),
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -58,6 +70,7 @@ export function filtersFromParams(params: URLSearchParams): DiscoverFilters {
     workMode: list('workMode'),
     location: list('location'),
     source: list('source'),
+    skill: list('skill'),
     newOnly: params.get(KEYS.newOnly) === '1',
     dismissed: params.get(KEYS.dismissed) === '1',
   }
@@ -73,7 +86,7 @@ export function filtersToParams(
   for (const key of [...Object.values(KEYS), ...drop]) params.delete(key)
   if (filters.q.trim()) params.set(KEYS.q, filters.q.trim())
   if (filters.searchId) params.set(KEYS.searchId, filters.searchId)
-  for (const key of ['seniority', 'workMode', 'location', 'source'] as const) {
+  for (const key of ['seniority', 'workMode', 'location', 'source', 'skill'] as const) {
     if (filters[key].length > 0) params.set(KEYS[key], filters[key].join(','))
   }
   if (filters.newOnly) params.set(KEYS.newOnly, '1')
@@ -89,7 +102,7 @@ export function discoverApiParams(
   const params = new URLSearchParams()
   if (filters.q.trim()) params.set('q', filters.q.trim())
   if (filters.searchId) params.set('searchId', filters.searchId)
-  for (const key of ['seniority', 'workMode', 'location', 'source'] as const) {
+  for (const key of ['seniority', 'workMode', 'location', 'source', 'skill'] as const) {
     if (filters[key].length > 0) params.set(key, filters[key].join(','))
   }
   if (filters.newOnly && latestSearchStartedAt) params.set('foundSince', latestSearchStartedAt)
@@ -105,6 +118,7 @@ export function activeFilterCount(filters: DiscoverFilters): number {
     filters.workMode.length +
     filters.location.length +
     filters.source.length +
+    filters.skill.length +
     (filters.newOnly ? 1 : 0) +
     (filters.dismissed ? 1 : 0)
   )

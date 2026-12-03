@@ -69,6 +69,7 @@ export function toJobSummary(job: JobRow): JobSummary {
     addedAt: listEntry?.createdAt.toISOString() ?? null,
     foundAt: job.searches[0]?.firstSeenAt.toISOString() ?? null,
     dismissed: job.dismissals.length > 0,
+    skills: job.skills,
     tracking: listEntry
       ? {
           status: listEntry.status,

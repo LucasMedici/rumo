@@ -14,7 +14,8 @@
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "jobs:extract-skills": "tsx --env-file-if-exists=.env scripts/extract-skills.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

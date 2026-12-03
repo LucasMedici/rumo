@@ -1,13 +1,19 @@
+'use client'
+
 import type { JobSummary } from '@rumo/contracts'
 import { Building2, MapPin, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
+import { useProfile } from '@/features/profile/api'
+import { skillLevels } from '@/features/profile/match'
 import { cn } from '@/lib/utils'
 import { formatLocation, formatSalary, jobDateLabel, SENIORITY_LABELS } from '../format'
 import { APPLICATION_STATUS_BADGE, APPLICATION_STATUS_LABELS } from '../tracking'
+import { SkillChips } from './skill-chips'
 
 export function JobCard({ job }: { job: JobSummary }) {
   const location = formatLocation(job)
+  const levels = skillLevels(useProfile().data?.skills)
 
   return (
     <Link
@@ -42,6 +48,7 @@ export function JobCard({ job }: { job: JobSummary }) {
         </div>
       </div>
 
+      <SkillChips skills={job.skills} levels={levels} max={5} className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-sm">
         {location ? (
           <span className="flex items-center gap-1.5">

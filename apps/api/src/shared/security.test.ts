@@ -41,7 +41,7 @@ describe('CORS', () => {
       },
     })
 
-  it.each(['GET', 'POST', 'PATCH', 'DELETE'])(
+  it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
     'allows %s from the web app origin (browser preflight)',
     async (method) => {
       const response = await preflight('http://localhost:3000', method)

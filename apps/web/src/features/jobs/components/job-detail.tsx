@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { useProfile } from '@/features/profile/api'
+import { compareSkills, describeComparison, skillLevels } from '@/features/profile/match'
 import { useDismissJob, useRestoreJob, useSaveJob } from '../api'
 import {
   countryName,
@@ -20,6 +22,7 @@ import {
   WORK_MODE_LABELS,
 } from '../format'
 import { RemoveJobButton } from './remove-job-button'
+import { SkillChips } from './skill-chips'
 import { TrackingPanel } from './tracking-panel'
 
 type Props = {
@@ -128,6 +131,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
         </Card>
       ) : null}
 
+      <JobSkills jobId={job.id} skills={job.skills} />
+
       <section aria-labelledby={`job-description-${job.id}`}>
         <h2 id={`job-description-${job.id}`} className="mb-3 font-medium">
           Descrição
@@ -138,6 +143,37 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
         </div>
       </section>
     </article>
+  )
+}
+
+/** The job's technologies, marking what the user knows ("Você tem 5 das 7 tecnologias"). */
+function JobSkills({ jobId, skills }: { jobId: string; skills: string[] }) {
+  const { data: profile } = useProfile()
+  if (skills.length === 0) return null
+  const levels = skillLevels(profile?.skills)
+  const hasProfile = (profile?.skills.length ?? 0) > 0
+
+  return (
+    <section aria-labelledby={`job-skills-${jobId}`} className="grid gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={`job-skills-${jobId}`} className="font-medium">
+          Tecnologias
+        </h2>
+        {hasProfile ? (
+          <p className="text-muted-foreground text-sm">
+            {describeComparison(compareSkills(skills, levels), skills.length)}
+          </p>
+        ) : (
+          <Link
+            href="/profile"
+            className="text-sm underline underline-offset-4 hover:text-foreground"
+          >
+            Marque as suas no Perfil para comparar
+          </Link>
+        )}
+      </div>
+      <SkillChips skills={skills} levels={levels} size="md" />
+    </section>
   )
 }
 

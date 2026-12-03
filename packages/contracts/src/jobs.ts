@@ -173,6 +173,8 @@ export const jobSummarySchema = z.object({
   foundAt: z.iso.datetime().nullable(),
   /** The user dismissed it in "Descobrir" ("not interested"). */
   dismissed: z.boolean(),
+  /** Technologies the job asks for (skill catalog slugs), most relevant first. */
+  skills: z.array(z.string()),
   /** The application (status…); null when the job is not in the user's list. */
   tracking: trackingSchema.nullable(),
   /** Where the job comes from (attribution: "via Remotive"). */

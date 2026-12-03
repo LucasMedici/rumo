@@ -10,6 +10,7 @@ import { healthRoutes } from './modules/health/health.routes.js'
 import { identityRoutes } from './modules/identity/identity.routes.js'
 import { searchRunsRoutes } from './modules/ingestion/search-runs.routes.js'
 import { jobsRoutes } from './modules/jobs/jobs.routes.js'
+import { profileRoutes } from './modules/profile/profile.routes.js'
 import { searchesRoutes } from './modules/searches/searches.routes.js'
 import { storageRoutes } from './modules/storage/storage.routes.js'
 import { createRequireAuth } from './shared/auth.js'
@@ -42,7 +43,7 @@ export function buildApp(container: Container) {
   app.register(cors, {
     origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
     // @fastify/cors only allows GET/HEAD/POST by default; the web app also edits and deletes.
-    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   })
   registerSecurity(app, env)
   app.decorateRequest('auth', null)
@@ -66,6 +67,13 @@ export function buildApp(container: Container) {
   )
   app.register(searchRunsRoutes({ searchRunsService: container.searchRunsService, requireAuth }))
 
+  app.register(
+    profileRoutes({
+      profileService: container.profileService,
+      usersService: container.usersService,
+      requireAuth,
+    }),
+  )
   app.register(storageRoutes({ storageService: container.storageService, requireAuth }))
 
   app.addHook('onClose', () => container.dispose())

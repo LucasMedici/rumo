@@ -13,6 +13,7 @@ import { createHimalayasAdapter } from './modules/job-sources/adapters/himalayas
 import { remotiveAdapter } from './modules/job-sources/adapters/remotive/remotive.adapter.js'
 import { createSourceRegistry } from './modules/job-sources/core/registry.js'
 import { JobsService } from './modules/jobs/jobs.service.js'
+import { ProfileService } from './modules/profile/profile.service.js'
 import { SearchesService } from './modules/searches/searches.service.js'
 import { StorageService } from './modules/storage/storage.service.js'
 
@@ -26,6 +27,7 @@ export type Container = {
   searchRunsService: SearchRunsService
   ingestionRunner: IngestionRunner
   storageService: StorageService
+  profileService: ProfileService
   dispose(): Promise<void>
 }
 
@@ -76,6 +78,7 @@ export function createContainer(env: Env): Container {
       retention,
     }),
     ingestionRunner,
+    profileService: new ProfileService(prisma),
     storageService: new StorageService({
       prisma,
       retention,

@@ -33,6 +33,7 @@ const detail: JobDetail = {
   addedAt: '2026-11-25T00:00:00.000Z',
   foundAt: null,
   dismissed: false,
+  skills: ['nodejs', 'postgresql'],
   tracking: { status: 'saved', statusChangedAt: '2026-11-25T12:00:00.000Z', appliedAt: null },
   notes: null,
   history: [],
@@ -65,7 +66,12 @@ function setup() {
       nextCursor: null,
       counts: { saved: 0, applied: 0, interviewing: 0, offer: 0, rejected: 0, withdrawn: 0 },
     }),
-    discoverForUser: vi.fn().mockResolvedValue({ items: [], nextCursor: null, total: 0 }),
+    discoverForUser: vi.fn().mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      total: 0,
+      skillCounts: [],
+    }),
     dismissForUser: vi.fn().mockResolvedValue(undefined),
     updateTracking: vi.fn().mockResolvedValue(detail),
     restoreForUser: vi.fn().mockResolvedValue(undefined),
@@ -259,7 +265,7 @@ describe('GET /discover', () => {
   it('parses the filters from the query string (comma-separated lists)', async () => {
     const response = await ctx.app.inject({
       method: 'GET',
-      url: '/discover?q=node&seniority=mid,unknown&workMode=remote&location=brazil,remote_international&source=himalayas&foundSince=2026-11-30T12:00:00.000Z',
+      url: '/discover?q=node&seniority=mid,unknown&workMode=remote&location=brazil,remote_international&source=himalayas&skill=nodejs,postgresql&foundSince=2026-11-30T12:00:00.000Z',
       headers: AUTH,
     })
 
@@ -271,6 +277,7 @@ describe('GET /discover', () => {
       workMode: ['remote'],
       location: ['brazil', 'remote_international'],
       source: ['himalayas'],
+      skill: ['nodejs', 'postgresql'],
       foundSince: '2026-11-30T12:00:00.000Z',
     })
   })
@@ -278,7 +285,7 @@ describe('GET /discover', () => {
   it('rejects unknown filter values (400)', async () => {
     const response = await ctx.app.inject({
       method: 'GET',
-      url: '/discover?seniority=wizard',
+      url: '/discover?seniority=wizard&skill=cobol',
       headers: AUTH,
     })
 

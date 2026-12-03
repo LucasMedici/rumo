@@ -67,6 +67,7 @@ function jobRow(overrides: Record<string, unknown> = {}) {
     searches: [] as { firstSeenAt: Date }[],
     /** The user dismissed it (present = dismissed). */
     dismissals: [] as { createdAt: Date }[],
+    skills: [] as string[],
     ...overrides,
   }
 }
@@ -342,6 +343,7 @@ describe('discoverForUser', () => {
     locationText: null,
     company: { name: 'Acme' },
     listings: [{ sourceKey: 'himalayas' }],
+    skills: [] as string[],
     ...overrides,
   })
   const query = (overrides: Partial<DiscoverQuery> = {}): DiscoverQuery => ({
@@ -429,6 +431,29 @@ describe('discoverForUser', () => {
     expect(page.items.map((job) => job.id)).toEqual([ids[0], ids[2]])
   })
 
+  it('filters by technologies (all of them) and counts the technologies of the results', async () => {
+    mockCandidates([
+      candidate(ids[0] ?? '', { skills: ['nodejs', 'postgresql', 'aws'] }),
+      candidate(ids[1] ?? '', { skills: ['nodejs', 'mongodb'] }),
+      candidate(ids[2] ?? '', { skills: ['java'] }),
+    ])
+
+    const page = await service.discoverForUser(
+      USER_ID,
+      query({ limit: 10, skill: ['nodejs', 'postgresql'] }),
+    )
+
+    expect(page.items.map((job) => job.id)).toEqual([ids[0]])
+    // Counts ignore the technology filter itself, so the menu still offers the others.
+    expect(page.skillCounts).toEqual([
+      { skill: 'nodejs', count: 2 },
+      { skill: 'aws', count: 1 },
+      { skill: 'java', count: 1 },
+      { skill: 'mongodb', count: 1 },
+      { skill: 'postgresql', count: 1 },
+    ])
+  })
+
   it('applies the simple filters in the database (including "not informed")', async () => {
     mockCandidates([])
     const searchId = '019abc12-0000-7000-8000-00000000a5e1'
@@ -471,6 +496,26 @@ describe('discoverForUser', () => {
     const { items } = await service.discoverForUser(USER_ID, query({ limit: 10 }))
 
     expect(items[0]).toMatchObject({ inList: true, addedAt: NOW.toISOString() })
+  })
+})
+
+describe('refreshSkills', () => {
+  it('extracts the technologies again and writes only the jobs that changed', async () => {
+    db.job.findMany
+      .mockResolvedValueOnce([
+        { id: 'a', title: 'Backend Node.js', description: 'PostgreSQL', skills: [] },
+        { id: 'b', title: 'Java Developer', description: 'Spring', skills: ['java', 'spring'] },
+      ])
+      .mockResolvedValueOnce([])
+
+    const updated = await service.refreshSkills()
+
+    expect(updated).toBe(1)
+    expect(db.job.update).toHaveBeenCalledOnce()
+    expect(db.job.update).toHaveBeenCalledWith({
+      where: { id: 'a' },
+      data: { skills: ['nodejs', 'postgresql'] },
+    })
   })
 })
 

@@ -20,6 +20,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/err
 import { cleanCompanyDisplayName, normalizeCompanyName } from './domain/company-name.js'
 import { locationScope } from './domain/location-scope.js'
 import type { RetentionCutoffs } from './domain/retention.js'
+import { extractSkills } from './domain/skills.js'
 import type { SourceJob } from './domain/source-job.js'
 import { matchesText } from './domain/text-search.js'
 import {
@@ -125,18 +126,23 @@ export class JobsService {
         workMode: true,
         countryCode: true,
         locationText: true,
+        skills: true,
         company: { select: { name: true } },
         listings: { select: { sourceKey: true } },
       },
     })
 
     const locations = new Set(query.location ?? [])
-    const matching = candidates.filter((job) => {
+    const filtered = candidates.filter((job) => {
       if (query.q && !matchesText(query.q, [job.title, job.company.name])) return false
       if (locations.size === 0) return true
       const scope = locationScope(job, this.homeCountryOf(job.listings))
       return scope !== null && locations.has(scope)
     })
+    // Counted before the technology filter, so the menu still offers the other technologies.
+    const skillCounts = countSkills(filtered)
+    const wanted = query.skill ?? []
+    const matching = filtered.filter((job) => wanted.every((skill) => job.skills.includes(skill)))
 
     // Cursor = last id of the previous page (if it left the list meanwhile, start over).
     const after = query.cursor ? matching.findIndex((job) => job.id === query.cursor) + 1 : 0
@@ -155,6 +161,7 @@ export class JobsService {
       }),
       nextCursor: window.length > query.limit ? (pageIds.at(-1) ?? null) : null,
       total: matching.length,
+      skillCounts,
     }
   }
 
@@ -267,7 +274,14 @@ export class JobsService {
     await this.prisma.$transaction(async (tx) => {
       const companyId = companyName ? await upsertCompany(tx, companyName) : undefined
       // Prisma ignores `undefined`, so only the fields present in the input are updated.
-      await tx.job.update({ where: { id: jobId }, data: { ...changes, companyId } })
+      const skills =
+        changes.title !== undefined || changes.description !== undefined
+          ? extractSkills(
+              changes.title ?? current.title,
+              changes.description ?? current.description,
+            )
+          : undefined
+      await tx.job.update({ where: { id: jobId }, data: { ...changes, companyId, skills } })
       if (changes.applyUrl !== undefined) {
         await tx.jobListing.updateMany({
           where: { jobId, sourceKey: MANUAL_SOURCE, importedByUserId: userId },
@@ -399,6 +413,35 @@ export class JobsService {
     ])
   }
 
+  /**
+   * Extracts the technologies of every job again (after the catalog changes, or to fill jobs
+   * stored before the extraction existed). Writes only the jobs whose technologies changed.
+   */
+  async refreshSkills(onProgress?: (done: number) => void): Promise<number> {
+    let cursor: string | undefined
+    let updated = 0
+    let done = 0
+    for (;;) {
+      const page = await this.prisma.job.findMany({
+        select: { id: true, title: true, description: true, skills: true },
+        orderBy: { id: 'asc' },
+        take: 200,
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      })
+      if (page.length === 0) return updated
+      for (const job of page) {
+        const skills = extractSkills(job.title, job.description)
+        if (skills.join(',') !== job.skills.join(',')) {
+          await this.prisma.job.update({ where: { id: job.id }, data: { skills } })
+          updated++
+        }
+      }
+      done += page.length
+      onProgress?.(done)
+      cursor = page.at(-1)?.id
+    }
+  }
+
   /** Jobs without interaction that the retention policy removes. */
   async countDisposable(cutoffs: RetentionCutoffs): Promise<number> {
     return this.prisma.job.count({ where: disposable(cutoffs) })
@@ -439,6 +482,17 @@ export class JobsService {
     if (!job) throw new NotFoundError('Job')
     return job
   }
+}
+
+/** How many jobs ask for each technology, most common first. */
+function countSkills(jobs: { skills: string[] }[]): { skill: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const job of jobs) {
+    for (const skill of job.skills) counts.set(skill, (counts.get(skill) ?? 0) + 1)
+  }
+  return [...counts]
+    .map(([skill, count]) => ({ skill, count }))
+    .sort((a, b) => b.count - a.count || a.skill.localeCompare(b.skill))
 }
 
 /** "Descobrir" filters that the database can apply (text and location are applied in code). */
@@ -542,6 +596,7 @@ async function upsertCompany(tx: Tx, rawName: string): Promise<string> {
 function toCreateData(input: ImportJobInput) {
   return {
     title: input.title,
+    skills: extractSkills(input.title, input.description),
     description: input.description,
     applyUrl: input.applyUrl ?? null,
     locationText: input.locationText ?? null,
@@ -573,6 +628,7 @@ function toSourceJobData(input: SourceJob) {
     salaryPeriod: input.salary?.period ?? null,
     postedAt: input.postedAt,
     expiresAt: input.expiresAt ?? null,
+    skills: extractSkills(input.title, input.description),
   }
 }
 

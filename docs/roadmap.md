@@ -19,7 +19,7 @@ Combinado de trabalho:
 
 ## Estado atual
 
-**Etapas 0 a 5 e 7 concluídas.** O Job Finder já faz o ciclo principal:
+**Etapas 0 a 5, 7 e 8 concluídas.** O Job Finder já faz o ciclo principal:
 
 | Etapa | O que entregou |
 |---|---|
@@ -30,6 +30,7 @@ Combinado de trabalho:
 | 3 | Framework de fontes (adapters), primeiras fontes, buscas salvas, tela Descobrir |
 | 4 | Retenção e armazenamento, **busca única em várias fontes** com botão "Buscar vagas" e painel de progresso, Himalayas, sites de carreira de 14 empresas, 9 buscas prontas |
 | 7 | **Acompanhamento:** "Descartar" no Descobrir (some mesmo se as buscas a acharem de novo; filtro "Descartadas" para restaurar); status da candidatura (Salva, Candidatei, Em entrevista, Proposta, Não avançou, Desisti), data da candidatura, anotações e histórico; filtro por status com contagem em Minhas vagas |
+| 8 | **Tecnologias e perfil:** dicionário de 97 tecnologias (`contracts/skills.ts`), extraídas do cargo e da descrição de cada vaga (chips no card e no detalhe, filtro "Tecnologia" no Descobrir); tela **Perfil** com as suas tecnologias em 3 níveis (tenho experiência, estou aprendendo, quero aprender) e preferências; "Você tem X das Y tecnologias" no detalhe. Para reprocessar as vagas: `pnpm --filter @rumo/api jobs:extract-skills` |
 | 5 | **Busca e filtros no Descobrir:** texto (cargo + empresa, sem acento), busca salva, senioridade, onde (Brasil / remoto internacional), modalidade, fonte, "só novas"; filtros na URL |
 
 **Detalhes da etapa 4:**
@@ -115,7 +116,7 @@ Abaixo, o plano original, que serve de referência.
 
 ### Próxima — a decidir
 
-As candidatas são a **6 (deduplicação entre fontes)**, a **4.5 (mais empresas e cargos de IA/FDE)** e a **8 (perfil e skills)**, que prepara as notas 9 e 10. Ver a lista abaixo.
+Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: nota de compatibilidade de cada vaga com o perfil, com os motivos. Também estão abertas a **9 (Quality Score)**, a **6 (deduplicação entre fontes)** e a **4.5 (mais empresas e cargos de IA/FDE)**. A tela "Buscas" agora se chama **"Filtros de busca"**.
 
 ### Depois (ordem a confirmar)
 

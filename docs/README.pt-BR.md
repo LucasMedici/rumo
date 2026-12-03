@@ -107,7 +107,7 @@ rumo/
 - [x] Busca e filtros
 - [ ] Deduplicação entre fontes
 - [x] Favoritos e acompanhamento de candidaturas
-- [ ] Perfil profissional e taxonomia de skills
+- [x] Perfil profissional e taxonomia de skills
 - [ ] Job Quality Score
 - [ ] Candidate Match Score
 - [ ] Resume Generator

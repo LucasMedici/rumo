@@ -27,7 +27,7 @@ export function SearchesView() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-balance font-semibold text-2xl tracking-tight">Buscas</h1>
+          <h1 className="text-balance font-semibold text-2xl tracking-tight">Filtros de busca</h1>
           <p className="text-muted-foreground text-sm">
             O que o Rumo procura para você, e onde. O que elas encontram aparece em Descobrir.
           </p>

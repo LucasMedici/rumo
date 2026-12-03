@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { jobListResponseSchema, listJobsQuerySchema, seniorities, workModes } from './jobs.ts'
 import { queryList as list } from './query.ts'
+import { skillSlugSchema } from './skills.ts'
 import { searchLocations } from './sources.ts'
 
 /** "Not informed": jobs whose source didn't say (a value of its own in the filters). */
@@ -24,6 +25,8 @@ export const discoverQuerySchema = listJobsQuerySchema.extend({
   ).optional(),
   /** Only jobs found since then and not saved ("Nova": since the latest "Buscar vagas"). */
   foundSince: z.iso.datetime().optional(),
+  /** Technologies the job must ask for (all of them). */
+  skill: list(skillSlugSchema, 10).optional(),
   /** true: only the dismissed jobs (to restore one). By default they are hidden. */
   dismissed: z.stringbool().optional(),
 })
@@ -32,5 +35,10 @@ export type DiscoverQuery = z.infer<typeof discoverQuerySchema>
 export const discoverResponseSchema = jobListResponseSchema.extend({
   /** How many jobs match the filters (all pages). */
   total: z.number().int().nonnegative(),
+  /**
+   * Technologies of the jobs that match the other filters, most common first (to offer them in
+   * the technology filter with counts).
+   */
+  skillCounts: z.array(z.object({ skill: z.string(), count: z.number().int().positive() })),
 })
 export type DiscoverResponse = z.infer<typeof discoverResponseSchema>

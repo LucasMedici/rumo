@@ -10,6 +10,7 @@ import { RetentionService } from '../src/modules/ingestion/retention.service.js'
 import { SearchRunsService } from '../src/modules/ingestion/search-runs.service.js'
 import { createSourceRegistry } from '../src/modules/job-sources/core/registry.js'
 import { JobsService } from '../src/modules/jobs/jobs.service.js'
+import { ProfileService } from '../src/modules/profile/profile.service.js'
 import { SearchesService } from '../src/modules/searches/searches.service.js'
 import { StorageService } from '../src/modules/storage/storage.service.js'
 
@@ -47,6 +48,7 @@ type TestOverrides = {
   searchesService?: SearchesService
   searchRunsService?: SearchRunsService
   storageService?: StorageService
+  profileService?: ProfileService
 }
 
 /** Builds the app with fakes, for HTTP tests that must not touch the database or the network. */
@@ -59,6 +61,7 @@ export function buildTestApp({
   searchesService,
   searchRunsService,
   storageService,
+  profileService,
 }: TestOverrides = {}) {
   const fakePrisma = prisma as Prisma
   const jobs = jobsService ?? new JobsService(fakePrisma)
@@ -81,6 +84,7 @@ export function buildTestApp({
       searchRunsService ??
       new SearchRunsService({ prisma: fakePrisma, registry, searches, runner }),
     ingestionRunner: runner,
+    profileService: profileService ?? new ProfileService(fakePrisma),
     storageService:
       storageService ??
       new StorageService({

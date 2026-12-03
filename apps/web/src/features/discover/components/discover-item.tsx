@@ -17,6 +17,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDismissJob, useRemoveJob, useRestoreJob, useSaveJob } from '@/features/jobs/api'
+import { SkillChips } from '@/features/jobs/components/skill-chips'
 import {
   formatLocation,
   formatSalary,
@@ -26,6 +27,8 @@ import {
   sourceLabel,
 } from '@/features/jobs/format'
 import { APPLICATION_STATUS_LABELS } from '@/features/jobs/tracking'
+import { useProfile } from '@/features/profile/api'
+import { skillLevels } from '@/features/profile/match'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -47,6 +50,7 @@ type Props = {
 export function DiscoverItem({ job, selected, newSince, href, onDismissed }: Props) {
   const location = formatLocation(job)
   const isNew = isNewDiscovery(job, newSince)
+  const levels = skillLevels(useProfile().data?.skills)
   const sources = job.sources.filter((source) => source.key !== 'manual')
 
   return (
@@ -96,6 +100,7 @@ export function DiscoverItem({ job, selected, newSince, href, onDismissed }: Pro
           </span>
         ) : null}
       </div>
+      <SkillChips skills={job.skills} levels={levels} max={4} className="mt-2.5" />
       <div className="mt-2 flex items-center gap-2 text-muted-foreground text-xs">
         {sources.map((source) => (
           <span key={source.key}>{sourceLabel(source)}</span>

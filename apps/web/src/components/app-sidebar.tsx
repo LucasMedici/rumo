@@ -9,6 +9,7 @@ import {
   Mic,
   Search,
   Telescope,
+  UserRound,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -39,7 +40,8 @@ import { StorageMeter } from '@/features/storage/components/storage-meter'
 const NAV = [
   { href: '/discover', label: 'Descobrir', icon: Telescope },
   { href: '/jobs', label: 'Minhas vagas', icon: Briefcase },
-  { href: '/searches', label: 'Buscas', icon: Search },
+  { href: '/searches', label: 'Filtros de busca', icon: Search },
+  { href: '/profile', label: 'Perfil', icon: UserRound },
 ]
 
 /** Modules on the roadmap, shown so the hub structure is visible (not clickable yet). */

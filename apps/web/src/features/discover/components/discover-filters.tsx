@@ -1,6 +1,13 @@
 'use client'
 
-import { searchLocations, seniorities, sourceKeys, UNKNOWN, workModes } from '@rumo/contracts'
+import {
+  searchLocations,
+  seniorities,
+  skillName,
+  sourceKeys,
+  UNKNOWN,
+  workModes,
+} from '@rumo/contracts'
 import { ChevronDown, EyeOff, Search, Sparkles, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -45,12 +52,14 @@ const SOURCE_OPTIONS: Option[] = sourceKeys.map((value) => ({
 type Props = {
   filters: DiscoverFilters
   onChange: (filters: DiscoverFilters) => void
+  /** Technologies of the current results, most common first (from the API). */
+  skillCounts: { skill: string; count: number }[]
   /** Whether there was a "Buscar vagas" yet ("Só novas" needs one). */
   hasLatestSearch: boolean
 }
 
 /** Search box + filter chips on top of the "Descobrir" list. */
-export function FilterBar({ filters, onChange, hasLatestSearch }: Props) {
+export function FilterBar({ filters, onChange, skillCounts, hasLatestSearch }: Props) {
   const { data: searches } = useSearches()
   const active = searches?.filter((search) => search.enabled) ?? []
   const set = (change: Partial<DiscoverFilters>) => onChange({ ...filters, ...change })
@@ -84,6 +93,13 @@ export function FilterBar({ filters, onChange, hasLatestSearch }: Props) {
           options={WORK_MODE_OPTIONS}
           value={filters.workMode}
           onChange={(workMode) => set({ workMode })}
+        />
+        <MultiChoice
+          label="Tecnologia"
+          options={skillOptions(skillCounts, filters.skill)}
+          value={filters.skill}
+          onChange={(skill) => set({ skill })}
+          scrollable
         />
         <MultiChoice
           label="Fonte"
@@ -161,23 +177,35 @@ function SearchBox({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
+/** "Node.js · 23", most common first; chosen ones stay listed even if no job has them now. */
+function skillOptions(counts: { skill: string; count: number }[], chosen: string[]): Option[] {
+  const listed = new Set(counts.map((entry) => entry.skill))
+  return [
+    ...chosen.filter((skill) => !listed.has(skill)).map((skill) => ({ skill, count: 0 })),
+    ...counts,
+  ].map(({ skill, count }) => ({ value: skill, label: `${skillName(skill)} · ${count}` }))
+}
+
 function MultiChoice({
   label,
   options,
   value,
   onChange,
+  scrollable = false,
 }: {
   label: string
   options: Option[]
   value: string[]
   onChange: (value: string[]) => void
+  /** Long lists (technologies) scroll inside the menu. */
+  scrollable?: boolean
 }) {
   const chosen = options.filter((option) => value.includes(option.value))
   const summary =
     chosen.length === 0
       ? label
       : chosen.length === 1
-        ? chosen[0]?.label
+        ? (chosen[0]?.label.split(' · ')[0] ?? label)
         : `${label} · ${chosen.length}`
 
   return (
@@ -194,7 +222,13 @@ function MultiChoice({
         {summary}
         <ChevronDown aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-48">
+      <DropdownMenuContent
+        align="start"
+        className={cn('min-w-48', scrollable && 'max-h-80 overflow-y-auto')}
+      >
+        {options.length === 0 ? (
+          <p className="px-2 py-1.5 text-muted-foreground text-sm">Nenhuma nas vagas atuais</p>
+        ) : null}
         {options.map((option) => (
           <DropdownMenuCheckboxItem
             key={option.value}

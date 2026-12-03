@@ -12,7 +12,7 @@ const SEARCH_ID = '019abc12-0000-7000-8000-00000000a5e1'
 describe('filtersFromParams', () => {
   it('reads the filters from the URL', () => {
     const params = new URLSearchParams(
-      `q=node&busca=${SEARCH_ID}&nivel=mid,unknown&modalidade=remote&onde=brazil&fonte=himalayas&novas=1&descartadas=1&job=x`,
+      `q=node&busca=${SEARCH_ID}&nivel=mid,unknown&modalidade=remote&onde=brazil&fonte=himalayas&tecnologia=nodejs,cobol&novas=1&descartadas=1&job=x`,
     )
     expect(filtersFromParams(params)).toEqual({
       q: 'node',
@@ -21,6 +21,7 @@ describe('filtersFromParams', () => {
       workMode: ['remote'],
       location: ['brazil'],
       source: ['himalayas'],
+      skill: ['nodejs'],
       newOnly: true,
       dismissed: true,
     })

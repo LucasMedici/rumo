@@ -107,7 +107,7 @@ rumo/
 - [x] Search and filters
 - [ ] Cross-source deduplication
 - [x] Favorites and application tracking
-- [ ] Professional profile and skills taxonomy
+- [x] Professional profile and skills taxonomy
 - [ ] Job Quality Score
 - [ ] Candidate Match Score
 - [ ] Resume Generator

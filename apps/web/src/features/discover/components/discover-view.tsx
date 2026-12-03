@@ -55,6 +55,7 @@ export function DiscoverView() {
   } = useDiscover(discoverApiParams(filters, newSince))
   const jobs = data?.pages.flatMap((page) => page.items) ?? []
   const total = data?.pages[0]?.total ?? 0
+  const skillCounts = data?.pages[0]?.skillCounts ?? []
   const firstId = jobs[0]?.id
 
   /** Same page with other params (filters stay in the URL; the selected job is `job`). */
@@ -146,7 +147,7 @@ export function DiscoverView() {
             nativeButton={false}
           >
             <Search aria-hidden="true" />
-            Minhas buscas
+            Filtros de busca
           </Button>
           <RunSearchesButton />
         </div>
@@ -155,7 +156,12 @@ export function DiscoverView() {
       <SearchProgress />
 
       {filtering || jobs.length > 0 ? (
-        <FilterBar filters={filters} onChange={setFilters} hasLatestSearch={Boolean(newSince)} />
+        <FilterBar
+          filters={filters}
+          onChange={setFilters}
+          skillCounts={skillCounts}
+          hasLatestSearch={Boolean(newSince)}
+        />
       ) : null}
 
       {isPending ? (
@@ -312,7 +318,7 @@ function EmptyState() {
       </p>
       <Button className="mt-5" render={<Link href="/searches" />} nativeButton={false}>
         <Search aria-hidden="true" />
-        Ir para Buscas
+        Ir para Filtros de busca
       </Button>
     </div>
   )

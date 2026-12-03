@@ -30,8 +30,52 @@ model User {
   searches         Search[]
   searchBatches    SearchBatch[]
   dismissedJobs    DismissedJob[]
+  profile          UserProfile?
+  skills           UserSkill[]
 
   @@map("users")
+}
+
+// ─── Profile ─────────────────────────────────────────────────────────────────────────────
+
+/// What the user is looking for (the base of the Match Score). One row per user.
+model UserProfile {
+  userId            String      @id @map("user_id") @db.Uuid
+  targetSeniorities Seniority[] @map("target_seniorities")
+  /// "brazil" and/or "remote_international" (contracts' searchLocations)
+  locations         String[]
+  workModes         WorkMode[]  @map("work_modes")
+  /// Free roles of interest ("Backend", "FDE", "AI Engineer")
+  targetRoles       String[]    @map("target_roles")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+/// How well the user knows a technology. Technologies not listed: "doesn't know".
+enum SkillLevel {
+  experienced
+  learning
+  want_to_learn
+
+  @@map("skill_level")
+}
+
+/// A technology of the user's profile (slug of contracts' skillCatalog).
+model UserSkill {
+  userId    String     @map("user_id") @db.Uuid
+  skill     String
+  level     SkillLevel
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, skill])
+  @@map("user_skills")
 }
 
 // ─── Jobs (global facts) ─────────────────────────────────────────────────────────────────
@@ -130,6 +174,8 @@ model Job {
   firstSeenAt    DateTime        @default(now()) @map("first_seen_at") @db.Timestamptz(6)
   lastSeenAt     DateTime        @default(now()) @map("last_seen_at") @db.Timestamptz(6)
   closedAt       DateTime?       @map("closed_at") @db.Timestamptz(6)
+  /// Technologies the job asks for (slugs of contracts' skillCatalog), most relevant first
+  skills         String[]        @default([])
   /// When the source stops listing the job (Himalayas `expiryDate`); hidden and removed after it
   expiresAt      DateTime?       @map("expires_at") @db.Timestamptz(6)
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -142,6 +188,7 @@ model Job {
   dismissals DismissedJob[]
 
   @@index([companyId])
+  @@index([skills], type: Gin)
   @@map("jobs")
 }
 

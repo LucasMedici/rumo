@@ -22,6 +22,15 @@ function setup({ profile = null as Record<string, unknown> | null, skills = [] a
   return { service: new ProfileService(db as unknown as Prisma), db }
 }
 
+describe('ProfileService.blockedCompanies', () => {
+  it('normalizes the names like the stored companies, without repeats', async () => {
+    const { service } = setup({
+      profile: { blockedCompanies: ['Mercor, Inc.', 'mercor', 'Micro1', '  '] },
+    })
+    expect(await service.blockedCompanies(USER_ID)).toEqual(['mercor', 'micro1'])
+  })
+})
+
 describe('ProfileService', () => {
   it('returns an empty profile when the user has not filled it in', async () => {
     const { service } = setup()
@@ -32,6 +41,7 @@ describe('ProfileService', () => {
       locations: [],
       workModes: [],
       targetRoles: [],
+      blockedCompanies: [],
       updatedAt: null,
     })
   })
@@ -43,6 +53,7 @@ describe('ProfileService', () => {
         locations: ['brazil'],
         workModes: ['remote'],
         targetRoles: ['Backend'],
+        blockedCompanies: ['Mercor, Inc.'],
         updatedAt: NOW,
       },
       skills: [
@@ -61,6 +72,7 @@ describe('ProfileService', () => {
       locations: ['brazil'],
       workModes: ['remote'],
       targetRoles: ['Backend'],
+      blockedCompanies: ['Mercor, Inc.'],
       updatedAt: NOW.toISOString(),
     })
   })
@@ -74,6 +86,7 @@ describe('ProfileService', () => {
       locations: ['brazil', 'remote_international'],
       workModes: [],
       targetRoles: ['FDE'],
+      blockedCompanies: ['Micro1'],
     })
 
     expect(db.userProfile.upsert).toHaveBeenCalledWith(

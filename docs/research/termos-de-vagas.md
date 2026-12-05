@@ -89,7 +89,7 @@ Títulos encontrados nos boards em 2026-11-29:
   - front-end
   - dados (data engineer, cientista de dados, analytics engineer)
 - **Gestão e não técnicos:** manager, gerente, head, diretor, sales, recruiter.
-- **"Treino de IA" e gig:** Micro1, Mercor, Turing, Strider ("Fully Remote | Upto $85/hr"). Melhor tratar com uma lista de empresas bloqueadas do que com termos (ver backlog).
+- **"Treino de IA" e gig:** Micro1, Mercor, Turing, Strider ("Fully Remote | Upto $85/hr"). Tratado pela lista "Empresas a evitar" do Perfil (2026-12-05), não por termos.
 - **Vagas afirmativas** ("Women Applicants Only", "exclusiva PcD"): não excluir por padrão.
 
 ## Listas de exclusão reutilizáveis

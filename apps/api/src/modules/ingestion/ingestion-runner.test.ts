@@ -207,6 +207,16 @@ describe('IngestionRunner.executeRun', () => {
     ])
   })
 
+  it('does not store postings of companies the user avoids', async () => {
+    const adapter = fakeAdapter([posting('1', { title: 'Backend Engineer' })])
+    const { runner, jobs } = setup([adapter])
+
+    const stats = await runner.executeRun(RUN_ID, 'fake', [search('any')], ['acme'])
+
+    expect(stats).toMatchObject({ fetched: 1, filtered: 1, created: 0 })
+    expect(jobs.upsertFromSource).not.toHaveBeenCalled()
+  })
+
   it('passes the union of terms and the options of every search to the source', async () => {
     const adapter = fakeAdapter([])
     const { runner } = setup([adapter])

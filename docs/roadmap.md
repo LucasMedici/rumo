@@ -92,7 +92,7 @@ Como ficou:
 - **Status, anotações e data da candidatura:** colunas em `user_jobs`.
 - **Histórico:** tabela `application_events`.
 - **Remover da lista** apaga o acompanhamento.
-- **Botão "Candidatei" saiu do detalhe**, por ser redundante com "Salvar"; a ideia de perguntar "Você se candidatou?" está no backlog.
+- **Botão "Candidatei" saiu do detalhe**, por ser redundante com "Salvar". No lugar, desde 2026-12-05, ao voltar para a aba depois de clicar em "Candidatar-se", o detalhe pergunta "Você se candidatou?" e, com um clique, marca "Candidatei" com a data (`applied-prompt.tsx`; não pergunta se a vaga já passou de "Salva").
 
 Abaixo, o plano original, que serve de referência.
 
@@ -115,6 +115,12 @@ Abaixo, o plano original, que serve de referência.
    - qualquer vaga com registro em `user_jobs` já conta como interação e nunca é apagada;
    - decidir se "oculta" conta como interação (sugestão: **não**, a oculta pode ser apagada pela limpeza).
 
+### ✅ Ajustes rápidos (2026-12-05)
+
+- **"Você se candidatou?"** depois do "Candidatar-se" (ver etapa 7).
+- **Empresas a evitar** no Perfil (`user_profiles.blocked_companies`, comparadas por `normalizeCompanyName`): as vagas delas somem do Descobrir e não são gravadas nas próximas buscas (contam como `filtered`). Sugestão usada: Mercor, micro1, Invisible Technologies, Rise Data Labs, Turing, Outlier, DataAnnotation.
+- **Retenção:** vagas de sites de carreira (`kind 'ats'`) não saem mais pela idade (60 dias desde que foram encontradas nem publicação antiga); só saem quando somem da fonte por 30 dias ou vencem.
+
 ### Próxima — a decidir
 
 Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: nota de compatibilidade de cada vaga com o perfil, com os motivos. Também estão abertas a **9 (Quality Score)** e a **6 (deduplicação entre fontes)**, que ganhou importância com mais empresas entrando. A tela "Buscas" agora se chama **"Filtros de busca"**.
@@ -127,8 +133,6 @@ Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: no
 - **Fora do Job Finder** (não implementar sem pedido explícito): Resume Generator e Interview Simulator.
 
 **Pendências menores:** ver `docs/backlog.md`. Entre elas:
-- bloquear empresas de "treino de IA" (Micro1, Mercor);
-- a regra dos 60 dias nos sites das empresas;
 - a chave opcional da Himalayas;
 - o checklist de produção (domínio, SMTP, deploy).
 
@@ -169,7 +173,7 @@ Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: no
 - "Nova" = encontrada na última busca.
 
 **Retenção** (`jobs/domain/retention.ts`):
-- vagas fora de Minhas vagas são apagadas após 30 dias sem aparecer, 60 dias desde que foram encontradas, publicação há mais de 30 dias (exceto sites de empresa) ou validade vencida;
+- vagas fora de Minhas vagas são apagadas após 30 dias sem aparecer, 60 dias desde que foram encontradas ou publicação há mais de 30 dias (essas duas não valem para sites de empresa), ou validade vencida;
 - vagas salvas nunca são apagadas.
 
 **Código:**

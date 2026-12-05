@@ -24,6 +24,10 @@ export function useUpdateProfile() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       }),
-    onSuccess: (profile) => queryClient.setQueryData(profileKeys.profile, profile),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(profileKeys.profile, profile)
+      // Avoided companies leave "Descobrir" right away.
+      return queryClient.invalidateQueries({ queryKey: ['discover'] })
+    },
   })
 }

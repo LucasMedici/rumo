@@ -10,6 +10,7 @@ import { ConflictError } from '../../shared/errors.js'
 import type { CompanyBoardsService } from '../company-boards/company-boards.service.js'
 import type { SourceRegistry } from '../job-sources/core/registry.js'
 import { isUniqueViolation } from '../jobs/jobs.service.js'
+import type { ProfileService } from '../profile/profile.service.js'
 import type { RunnableSearch, SearchesService } from '../searches/searches.service.js'
 import { type BatchToRun, emptyStats, type IngestionRunner } from './ingestion-runner.js'
 import type { RetentionService } from './retention.service.js'
@@ -33,6 +34,8 @@ export class SearchRunsService {
       registry: SourceRegistry
       searches: Pick<SearchesService, 'findRunnable' | 'markRun'>
       runner: Pick<IngestionRunner, 'executeBatch'>
+      /** Companies the user never wants to see: their postings are not stored. */
+      profile?: Pick<ProfileService, 'blockedCompanies'>
       /** Finds new companies and resolves "all active companies" (company career sites). */
       companyBoards?: Pick<CompanyBoardsService, 'activeBoardIds' | 'discoverIfDue'>
       /** Cleans old data before each batch (the only moment the database grows). */
@@ -148,7 +151,8 @@ export class SearchRunsService {
     await this.deps.retention?.purgeQuietly() // never throws
     await this.discoverCompanies(userId, batch)
     const searches = await this.withActiveCompanies(userId, batch.searches)
-    await this.deps.runner.executeBatch({ ...batch, searches }) // never throws
+    const blockedCompanies = (await this.deps.profile?.blockedCompanies(userId)) ?? []
+    await this.deps.runner.executeBatch({ ...batch, searches, blockedCompanies }) // never throws
   }
 
   /**

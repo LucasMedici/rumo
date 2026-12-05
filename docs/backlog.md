@@ -153,15 +153,6 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   (full-text com `tsvector` + `unaccent`: hoje o texto procura só em cargo e empresa, para evitar ruído). O texto e o
   "Onde" são aplicados em código sobre as candidatas (volume pequeno pela retenção); se o Descobrir passar de
   alguns milhares de vagas, levar para o banco (colunas normalizadas / `pg_trgm`).
-- [ ] **"Você se candidatou?" depois do "Candidatar-se"** (etapa 7, 2026-12-01): o botão "Candidatei" saiu do
-  detalhe por ser redundante com "Salvar". Ideia melhor: ao voltar do site da vaga (clique em "Candidatar-se"),
-  perguntar "Você se candidatou?" e, com um clique, salvar como "Candidatei" com a data.
-- [ ] **Lista de empresas bloqueadas** (2026-11-29): plataformas de "treino de IA" e gig (Micro1, Mercor, Turing,
-  Strider) publicam muitas vagas com títulos como "Fully Remote | Upto $85/hr". Termos de título não pegam bem;
-  um bloqueio por empresa (por busca ou global) resolve. Ver `docs/research/termos-de-vagas.md`.
-- [ ] **Vagas de sites de carreira apagadas após 60 dias mesmo abertas** (2026-11-29): a regra "60 dias depois
-  de encontrada" vale para todas as fontes; num site de empresa a vaga pode seguir aberta, e na busca seguinte
-  volta como "Nova". Avaliar isentar fontes `alwaysCurrent` dessa regra (ficam só "30 dias sem aparecer").
 - [ ] **Empresas: colar link e ignorar** (2026-12-03): a etapa 4.5 deixou as empresas automáticas, sem tela (decisão do
   usuário). Ficaram de fora: colar o link do site de carreira de uma empresa específica e ignorar uma empresa que só
   traz ruído. Se fizer falta, entra dentro de "Filtros de busca" (o `parseBoardUrl` já existe).

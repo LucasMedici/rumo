@@ -21,6 +21,7 @@ import {
   viewAtSourceLabel,
   WORK_MODE_LABELS,
 } from '../format'
+import { AppliedPrompt, useAppliedPrompt } from './applied-prompt'
 import { RemoveJobButton } from './remove-job-button'
 import { SkillChips } from './skill-chips'
 import { TrackingPanel } from './tracking-panel'
@@ -35,6 +36,7 @@ type Props = {
 
 /** Full job content + actions. Used by the job page and by the "Descobrir" side panel. */
 export function JobDetail({ job, onRemoved, onDismissed }: Props) {
+  const applied = useAppliedPrompt(job)
   const facts = [
     ['Modalidade', job.workMode && WORK_MODE_LABELS[job.workMode]],
     ['Senioridade', job.seniority && SENIORITY_LABELS[job.seniority]],
@@ -69,6 +71,7 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
             <Button
               render={<a href={job.applyUrl} target="_blank" rel="noopener noreferrer" />}
               nativeButton={false}
+              onClick={applied.start}
             >
               Candidatar-se
               <ExternalLink aria-hidden="true" />
@@ -93,6 +96,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
             </Button>
           ) : null}
         </div>
+
+        {applied.asking ? <AppliedPrompt job={job} onDone={applied.dismiss} /> : null}
 
         {sourceLinks.length > 0 ? (
           <p className="text-muted-foreground text-sm">

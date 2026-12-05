@@ -47,9 +47,11 @@ export function createContainer(env: Env): Container {
     remotiveAdapter,
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
+  const profileService = new ProfileService(prisma)
   const jobsService = new JobsService(prisma, {
     homeCountryOf: (sourceKey) =>
       registry.keys().includes(sourceKey) ? (registry.get(sourceKey).homeCountry ?? null) : null,
+    blockedCompaniesOf: (userId) => profileService.blockedCompanies(userId),
   })
   const retentionPolicy = {
     maxPostingAgeDays: env.RETENTION_MAX_POSTING_AGE_DAYS,
@@ -82,10 +84,11 @@ export function createContainer(env: Env): Container {
       runner: ingestionRunner,
       retention,
       companyBoards: companyBoardsService,
+      profile: profileService,
     }),
     companyBoardsService,
     ingestionRunner,
-    profileService: new ProfileService(prisma),
+    profileService,
     storageService: new StorageService({
       prisma,
       retention,

@@ -4,6 +4,7 @@ import type { HttpClient } from '../../infra/http/http-client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import type { JobSourceAdapter, RawPosting } from '../job-sources/core/adapter.js'
 import type { SourceRegistry } from '../job-sources/core/registry.js'
+import { normalizeCompanyName } from '../jobs/domain/company-name.js'
 import {
   isTooOldToIngest,
   type RetentionCutoffs,
@@ -25,11 +26,13 @@ export type BatchToRun = {
   id: string
   searches: RunnableSearch[]
   runs: { id: string; sourceKey: string }[]
+  /** Companies the user never wants to see (normalized names): their postings are not stored. */
+  blockedCompanies?: string[]
 }
 
 type Target = { id: string; criteria: CompiledCriteria }
 type Candidate = { posting: RawPosting; job: SourceJob; searchIds: string[]; hash: string }
-type RunState = { stats: IngestionStats; itemErrors: string[] }
+type RunState = { stats: IngestionStats; itemErrors: string[]; blocked: ReadonlySet<string> }
 
 /** Postings are written in chunks: a few queries per chunk instead of several per posting. */
 const CHUNK_SIZE = 50
@@ -78,7 +81,7 @@ export class IngestionRunner {
       const searches = batch.searches.filter((search) =>
         search.sources.some((source) => source.key === run.sourceKey),
       )
-      await this.executeRun(run.id, run.sourceKey, searches)
+      await this.executeRun(run.id, run.sourceKey, searches, batch.blockedCompanies)
     }
     try {
       await this.deps.prisma.searchBatch.update({
@@ -95,9 +98,14 @@ export class IngestionRunner {
     runId: string,
     sourceKey: string,
     searches: RunnableSearch[],
+    blockedCompanies: string[] = [],
   ): Promise<IngestionStats> {
     const { prisma, registry, http } = this.deps
-    const state: RunState = { stats: emptyStats(), itemErrors: [] }
+    const state: RunState = {
+      stats: emptyStats(),
+      itemErrors: [],
+      blocked: new Set(blockedCompanies),
+    }
     const progress = new Progress((data) =>
       prisma.ingestionRun.update({ where: { id: runId }, data }),
     )
@@ -188,7 +196,7 @@ export class IngestionRunner {
     postings: RawPosting[],
     targets: Target[],
     cutoffs: RetentionCutoffs | null,
-    { stats, itemErrors }: RunState,
+    { stats, itemErrors, blocked }: RunState,
   ): Promise<void> {
     const { prisma, jobs } = this.deps
     const fail = (posting: RawPosting, error: unknown) => {
@@ -204,6 +212,10 @@ export class IngestionRunner {
       try {
         if (!posting.externalId) throw new Error('posting without an id')
         const job = sourceJobSchema.parse(adapter.normalize(posting))
+        if (blocked.size > 0 && blocked.has(normalizeCompanyName(job.companyName))) {
+          stats.filtered++ // a company the user avoids: not stored
+          continue
+        }
         const searchIds = targets
           .filter((target) => matchesCriteria(job, target.criteria, adapter.homeCountry ?? null))
           .map((target) => target.id)

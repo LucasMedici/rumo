@@ -90,6 +90,7 @@ function fakePrisma() {
       update: vi.fn().mockResolvedValue({}),
       findFirst: vi.fn().mockResolvedValue(jobRow()),
       findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
     },
     jobListing: {
       create: vi.fn().mockResolvedValue({}),
@@ -454,6 +455,19 @@ describe('discoverForUser', () => {
     ])
   })
 
+  it('hides the companies the user avoids', async () => {
+    mockCandidates([])
+    const avoiding = new JobsService(db as unknown as Prisma, {
+      blockedCompaniesOf: async () => ['mercor', 'micro1'],
+    })
+
+    await avoiding.discoverForUser(USER_ID, query())
+
+    expect(candidateWhere()).toContainEqual({
+      company: { normalizedName: { notIn: ['mercor', 'micro1'] } },
+    })
+  })
+
   it('applies the simple filters in the database (including "not informed")', async () => {
     mockCandidates([])
     const searchId = '019abc12-0000-7000-8000-00000000a5e1'
@@ -496,6 +510,32 @@ describe('discoverForUser', () => {
     const { items } = await service.discoverForUser(USER_ID, query({ limit: 10 }))
 
     expect(items[0]).toMatchObject({ inList: true, addedAt: NOW.toISOString() })
+  })
+})
+
+describe('retention: which jobs are disposable', () => {
+  it('never removes career board jobs only for their age (only when the board drops them)', async () => {
+    const cutoffs = {
+      now: NOW,
+      postedBefore: new Date('2026-10-26T12:00:00Z'),
+      unseenBefore: new Date('2026-10-26T12:00:00Z'),
+      foundBefore: new Date('2026-09-26T12:00:00Z'),
+    }
+
+    await service.countDisposable(cutoffs)
+
+    const careerBoard = { listings: { none: { source: { kind: 'ats' } } } }
+    expect(db.job.count).toHaveBeenCalledWith({
+      where: {
+        users: { none: {} },
+        OR: [
+          { lastSeenAt: { lt: cutoffs.unseenBefore } },
+          { firstSeenAt: { lt: cutoffs.foundBefore }, ...careerBoard },
+          { postedAt: { lt: cutoffs.postedBefore }, ...careerBoard },
+          { expiresAt: { lt: NOW } },
+        ],
+      },
+    })
   })
 })
 

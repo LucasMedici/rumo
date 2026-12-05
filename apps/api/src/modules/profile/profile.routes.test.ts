@@ -16,6 +16,7 @@ const profile: Profile = {
   locations: ['brazil'],
   workModes: ['remote'],
   targetRoles: ['Backend'],
+  blockedCompanies: ['Mercor'],
   updatedAt: '2026-12-02T12:00:00.000Z',
 }
 const { updatedAt: _, ...input } = profile

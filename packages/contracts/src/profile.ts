@@ -24,6 +24,8 @@ export const updateProfileSchema = z.object({
   workModes: z.array(workModeSchema).max(3),
   /** Roles of interest, free text ("Backend", "FDE", "AI Engineer"). */
   targetRoles: z.array(z.string().trim().min(1).max(60)).max(10),
+  /** Companies whose jobs never show up (e.g. AI-training gig platforms). */
+  blockedCompanies: z.array(z.string().trim().min(1).max(80)).max(50).default([]),
 })
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 

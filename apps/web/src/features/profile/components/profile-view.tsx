@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { CheckChips } from '@/components/form/check-chips'
 import { FormField } from '@/components/form/form-field'
 import { FormMessage } from '@/components/form/form-message'
+import { TextareaField } from '@/components/form/textarea-field'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -73,9 +74,12 @@ function ProfileForm({ profile }: { profile: Profile }) {
       locations: data.getAll('locations').map(String),
       workModes: data.getAll('workModes').map(String),
       targetRoles: parseList(String(data.get('targetRoles') ?? '')),
+      blockedCompanies: parseList(String(data.get('blockedCompanies') ?? '')),
     })
     if (!parsed.success) {
-      setError('Confira os campos: use até 10 cargos de interesse, cada um com até 60 caracteres.')
+      setError(
+        'Confira os campos: até 10 cargos de interesse (60 caracteres cada) e até 50 empresas a evitar.',
+      )
       return
     }
     try {
@@ -154,6 +158,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
             placeholder="Ex.: Backend, FDE, AI Engineer"
             hint="Separe por vírgula."
             defaultValue={profile.targetRoles.join(', ')}
+          />
+          <TextareaField
+            name="blockedCompanies"
+            label="Empresas a evitar"
+            rows={2}
+            placeholder="Ex.: Micro1, Mercor, Turing"
+            hint="Separe por vírgula. As vagas dessas empresas somem do Descobrir e não são guardadas nas próximas buscas."
+            defaultValue={profile.blockedCompanies.join(', ')}
           />
         </CardContent>
       </Card>

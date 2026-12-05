@@ -40,6 +40,8 @@ export class JobsService {
     private readonly options: {
       /** A source's home country (Brazilian community boards → "BR"), for the location filter. */
       homeCountryOf?: (sourceKey: string) => string | null
+      /** Companies the user never wants to see (normalized names), hidden from "Descobrir". */
+      blockedCompaniesOf?: (userId: string) => Promise<string[]>
     } = {},
   ) {}
 
@@ -117,8 +119,9 @@ export class JobsService {
    * retention keeps (a few thousand at most). Saved jobs stay in the list, flagged `inList`.
    */
   async discoverForUser(userId: string, query: DiscoverQuery): Promise<DiscoverResponse> {
+    const blocked = (await this.options.blockedCompaniesOf?.(userId)) ?? []
     const candidates = await this.prisma.job.findMany({
-      where: discoverWhere(userId, query),
+      where: discoverWhere(userId, query, blocked),
       orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
@@ -501,7 +504,11 @@ function countSkills(jobs: { skills: string[] }[]): { skill: string; count: numb
 }
 
 /** "Descobrir" filters that the database can apply (text and location are applied in code). */
-function discoverWhere(userId: string, query: DiscoverQuery): PrismaTypes.JobWhereInput {
+function discoverWhere(
+  userId: string,
+  query: DiscoverQuery,
+  blockedCompanies: string[] = [],
+): PrismaTypes.JobWhereInput {
   const and: PrismaTypes.JobWhereInput[] = [
     {
       searches: {
@@ -512,6 +519,9 @@ function discoverWhere(userId: string, query: DiscoverQuery): PrismaTypes.JobWhe
     // Dismissed jobs are hidden, unless the user is looking for them (to restore one).
     query.dismissed ? { dismissals: { some: { userId } } } : { dismissals: { none: { userId } } },
   ]
+  if (blockedCompanies.length > 0) {
+    and.push({ company: { normalizedName: { notIn: blockedCompanies } } })
+  }
   if (query.seniority?.length) {
     const known = query.seniority.filter((value): value is Seniority => value !== UNKNOWN)
     and.push({
@@ -546,13 +556,15 @@ function discoverWhere(userId: string, query: DiscoverQuery): PrismaTypes.JobWhe
 
 /** Not in anyone's list, and closed, too old, published too long ago or expired. */
 function disposable(cutoffs: RetentionCutoffs): PrismaTypes.JobWhereInput {
+  // Company career boards list only open jobs: an old job there is still a real, open job. They
+  // leave when the board stops listing them (unseen), never just for their age.
+  const notOnCareerBoard = { listings: { none: { source: { kind: 'ats' as const } } } }
   return {
     users: { none: {} },
     OR: [
       { lastSeenAt: { lt: cutoffs.unseenBefore } },
-      { firstSeenAt: { lt: cutoffs.foundBefore } },
-      // Company career boards list only open jobs: an old posting there is still a real job.
-      { postedAt: { lt: cutoffs.postedBefore }, listings: { none: { source: { kind: 'ats' } } } },
+      { firstSeenAt: { lt: cutoffs.foundBefore }, ...notOnCareerBoard },
+      { postedAt: { lt: cutoffs.postedBefore }, ...notOnCareerBoard },
       { expiresAt: { lt: cutoffs.now } },
     ],
   }

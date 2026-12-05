@@ -48,6 +48,8 @@ model UserProfile {
   workModes         WorkMode[]  @map("work_modes")
   /// Free roles of interest ("Backend", "FDE", "AI Engineer")
   targetRoles       String[]    @map("target_roles")
+  /// Companies whose jobs the user never wants to see (names as typed; matched normalized)
+  blockedCompanies  String[]    @default([]) @map("blocked_companies")
   createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 

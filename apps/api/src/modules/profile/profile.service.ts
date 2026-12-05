@@ -6,6 +6,7 @@ import {
   type UpdateProfileInput,
 } from '@rumo/contracts'
 import type { Prisma } from '../../infra/prisma.js'
+import { normalizeCompanyName } from '../jobs/domain/company-name.js'
 
 const known = new Set<string>(skillSlugs)
 
@@ -28,8 +29,21 @@ export class ProfileService {
       locations: (profile?.locations ?? []) as SearchLocation[],
       workModes: profile?.workModes ?? [],
       targetRoles: profile?.targetRoles ?? [],
+      blockedCompanies: profile?.blockedCompanies ?? [],
       updatedAt: profile?.updatedAt.toISOString() ?? null,
     }
+  }
+
+  /**
+   * The companies the user never wants to see, normalized like `companies.normalized_name`
+   * ("Mercor, Inc." → "mercor"), so they match the stored jobs and the incoming postings.
+   */
+  async blockedCompanies(userId: string): Promise<string[]> {
+    const profile = await this.prisma.userProfile.findUnique({
+      where: { userId },
+      select: { blockedCompanies: true },
+    })
+    return [...new Set((profile?.blockedCompanies ?? []).map(normalizeCompanyName))].filter(Boolean)
   }
 
   /** Saves the whole profile at once (the technologies replace the previous list). */
@@ -39,6 +53,7 @@ export class ProfileService {
       locations: input.locations,
       workModes: input.workModes,
       targetRoles: input.targetRoles,
+      blockedCompanies: input.blockedCompanies,
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.userProfile.upsert({

@@ -1,50 +1,16 @@
 import { z } from 'zod'
+import {
+  applicationStatusSchema,
+  employmentTypeSchema,
+  jobStatusSchema,
+  salaryPeriodSchema,
+  senioritySchema,
+  workModeSchema,
+} from './job-enums.ts'
+import { matchSchema } from './match.ts'
 
-// ─── Enumerations (labels for the UI live in the web app) ────────────────────────────────
-
-export const workModes = ['remote', 'hybrid', 'onsite'] as const
-export const seniorities = [
-  'intern',
-  'junior',
-  'mid',
-  'senior',
-  'staff',
-  'principal',
-  'lead',
-  'manager',
-] as const
-export const employmentTypes = [
-  'full_time',
-  'part_time',
-  'contract',
-  'internship',
-  'temporary',
-  'freelance',
-] as const
-export const salaryPeriods = ['hour', 'day', 'month', 'year'] as const
-export const jobStatuses = ['open', 'closed'] as const
-/** Where the user is with a job in their list (order = the usual path of an application). */
-export const applicationStatuses = [
-  'saved',
-  'applied',
-  'interviewing',
-  'offer',
-  'rejected',
-  'withdrawn',
-] as const
-
-export const workModeSchema = z.enum(workModes)
-export const senioritySchema = z.enum(seniorities)
-export const employmentTypeSchema = z.enum(employmentTypes)
-export const salaryPeriodSchema = z.enum(salaryPeriods)
-export const jobStatusSchema = z.enum(jobStatuses)
-export const applicationStatusSchema = z.enum(applicationStatuses)
-export type ApplicationStatus = z.infer<typeof applicationStatusSchema>
-
-export type WorkMode = z.infer<typeof workModeSchema>
-export type Seniority = z.infer<typeof senioritySchema>
-export type EmploymentType = z.infer<typeof employmentTypeSchema>
-export type SalaryPeriod = z.infer<typeof salaryPeriodSchema>
+// Enumerations live in a leaf module (match.ts needs them and jobs.ts needs match.ts).
+export * from './job-enums.ts'
 
 // ─── Input: manual import / edit ─────────────────────────────────────────────────────────
 
@@ -179,6 +145,8 @@ export const jobSummarySchema = z.object({
   tracking: trackingSchema.nullable(),
   /** Where the job comes from (attribution: "via Remotive"). */
   sources: z.array(z.object({ key: z.string(), name: z.string(), url: z.string().nullable() })),
+  /** How well it fits the user's profile, with the reasons; null while the profile is empty. */
+  match: matchSchema.nullable(),
 })
 export type JobSummary = z.infer<typeof jobSummarySchema>
 

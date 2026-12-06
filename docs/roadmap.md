@@ -121,15 +121,37 @@ Abaixo, o plano original, que serve de referência.
 - **Empresas a evitar** no Perfil (`user_profiles.blocked_companies`, comparadas por `normalizeCompanyName`): as vagas delas somem do Descobrir e não são gravadas nas próximas buscas (contam como `filtered`). Sugestão usada: Mercor, micro1, Invisible Technologies, Rise Data Labs, Turing, Outlier, DataAnnotation.
 - **Retenção:** vagas de sites de carreira (`kind 'ats'`) não saem mais pela idade (60 dias desde que foram encontradas nem publicação antiga); só saem quando somem da fonte por 30 dias ou vencem.
 
-### Próxima — a decidir
+### ✅ Etapa 10 — Match Score (concluída em 2026-12-06)
 
-Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: nota de compatibilidade de cada vaga com o perfil, com os motivos. Também estão abertas a **9 (Quality Score)** e a **6 (deduplicação entre fontes)**, que ganhou importância com mais empresas entrando. A tela "Buscas" agora se chama **"Filtros de busca"**.
+Nota de 0 a 100 de cada vaga para o perfil do usuário, com os motivos:
+- **Regras puras** em `apps/api/src/modules/scoring/match/match-score.ts` (com testes). Critérios e pesos da versão 1 (`MATCH_SCORE_VERSION`): tecnologias 50, senioridade 25, cargo de interesse 10, local 10, modalidade 5.
+  - **Tecnologias:** as 10 principais da vaga, as primeiras pesando mais; tenho experiência = 100%, aprendendo = 60%, quero aprender = 30%.
+  - **Senioridade:** mesmo nível = tudo, um nível de diferença = metade.
+  - **Dado que a vaga não informa** (incluindo vaga sem tecnologia reconhecida) conta metade.
+  - **Campo vazio no perfil:** o critério sai da conta e os outros dividem os pontos (sempre somam 100).
+  - **Faixas:** alta ≥ 85 (limão), média 65–84, baixa < 65. A barra é alta de propósito, porque as buscas já filtram senioridade, local e modalidade.
+- **Calculada na leitura, sem tabela** (decisão de 2026-12-06): depende só da vaga e do perfil, custa menos de 1 ms para centenas de vagas e nunca fica desatualizada. Os pesos são uma constante versionada no código. `scoring_configs` e `job_match_scores` ficam para quando os pesos forem editáveis ou o volume pedir ordenação no banco (backlog).
+- **API:** `match` (nota, faixa, versão e critérios) em todo `JobSummary`/`JobDetail`; `GET /discover?sort=match` ordena pelos mais compatíveis.
+- **Web:**
+  - selo "87%" nos cards (Descobrir e Minhas vagas);
+  - seção "Compatibilidade" no detalhe, com uma linha por critério (explicação + pontos);
+  - "Mais recentes / Mais compatíveis" no Descobrir (`?ordem=compatibilidade`).
+- **Calibração com os dados reais:** quase todas as vagas ficam altas (mediana ~88); o usuário achou ok manter. Mais sinais (inglês, anos de experiência, salário) estão no backlog.
+
+**Desempenho (revisado junto, 2026-12-06):** o banco responde em ~1 ms, mas do PC do usuário cada ida e volta ao Supabase (`us-east-1`) custa ~150 ms.
+- Conexões mantidas por 5 min (`idleTimeoutMillis`; abrir uma custa ~1 s).
+- `relationJoins` do Prisma ligado (relações numa consulta só): detalhe da vaga ~1 s → ~0,15 s.
+- Descobrir busca o perfil e as vagas em paralelo (empresas a evitar filtradas em código): 1,2–3,4 s → ~0,5–0,75 s.
+- **Bug corrigido:** as colunas que rolam no Descobrir precisam de `relative`; sem isso, textos `sr-only` escapavam e esticavam a página.
+
+### Próxima — etapa 9 (Quality Score)
+
+Decisão do usuário em 2026-12-06: depois da 10 vem a **9 (Quality Score)**, nota da vaga em si (independente do Match Score), com os sinais do vídeo em `docs/research/video-vagas-gringa.md` (aceita o Brasil, salário publicado, data recente, origem no ATS). A **6 (deduplicação entre fontes)** continua aberta.
 
 ### Depois (ordem a confirmar)
 
 - **6 — Deduplicação entre fontes:** a mesma vaga em fontes diferentes (ex.: Himalayas e o site da empresa) vira uma vaga com vários `job_listings`. A regra é conservadora: na dúvida, não fundir, e toda fusão fica rastreável. As funções puras ficam em `jobs/domain/`, com testes.
-- **8 — Perfil e skills:** taxonomia única de skills, extração por dicionário nas vagas e perfil mínimo do usuário.
-- **9 — Job Quality Score** e **10 — Candidate Match Score:** notas independentes, cada uma com o detalhamento dos motivos. Usar o interesse do usuário em FDE e IA no Match Score.
+- **9 — Job Quality Score:** nota da vaga, independente do Match Score, com o detalhamento dos motivos.
 - **Fora do Job Finder** (não implementar sem pedido explícito): Resume Generator e Interview Simulator.
 
 **Pendências menores:** ver `docs/backlog.md`. Entre elas:
@@ -150,6 +172,7 @@ Com o perfil pronto (etapa 8), a candidata natural é a **10 (Match Score)**: no
 - **Todas as tabelas ficam no schema `rumo`.** Toda tabela nova precisa de `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` na própria migration.
 - O isolamento entre usuários é feito **no backend**, sempre filtrando por `user_id`.
 - `$queryRaw` não usa o schema automaticamente: escrever `rumo.tabela`.
+- Cada ida e volta ao banco custa ~150 ms a partir do PC do usuário: preferir menos consultas (o `relationJoins` do Prisma está ligado; consultas independentes em `Promise.all`).
 - **Banco único (dev = uso real):** nunca rodar `migrate reset`, `db push --force-reset`, `DROP` ou apagar dados sem confirmação explícita do usuário. Migrations são mostradas ao usuário antes de aplicar (`pnpm --filter @rumo/api db:migrate`).
 - Rotas protegidas usam `requireAuth` como hook **`preValidation`**.
 - Erros sempre no formato `{ error: { code, message, details? } }` (subclasses de `AppError`).

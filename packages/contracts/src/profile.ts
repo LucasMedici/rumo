@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import { searchLocations } from './job-enums.ts'
 import { senioritySchema, workModeSchema } from './jobs.ts'
 import { skillSlugSchema } from './skills.ts'
-import { searchLocations } from './sources.ts'
 
 /** How well the user knows a technology. Not in the profile = doesn't know it. */
 export const skillLevels = ['experienced', 'learning', 'want_to_learn'] as const

@@ -342,13 +342,14 @@ describe('discoverForUser', () => {
     workMode: 'remote',
     countryCode: null,
     locationText: null,
-    company: { name: 'Acme' },
+    company: { name: 'Acme', normalizedName: 'acme' },
     listings: [{ sourceKey: 'himalayas' }],
     skills: [] as string[],
     ...overrides,
   })
   const query = (overrides: Partial<DiscoverQuery> = {}): DiscoverQuery => ({
     limit: 2,
+    sort: 'recent',
     ...overrides,
   })
 
@@ -455,17 +456,56 @@ describe('discoverForUser', () => {
     ])
   })
 
+  it('scores every job and puts the best fits first when asked', async () => {
+    mockCandidates([
+      candidate(ids[0] as string, { skills: ['php'] }),
+      candidate(ids[1] as string, { skills: ['java', 'spring'] }),
+      candidate(ids[2] as string, { skills: ['java'] }),
+    ])
+    const scoring = new JobsService(db as unknown as Prisma, {
+      matchProfileOf: async () => ({
+        skills: new Map([
+          ['java', 'experienced'],
+          ['spring', 'learning'],
+        ]),
+        targetSeniorities: [],
+        locations: [],
+        workModes: [],
+        targetRoles: [],
+      }),
+    })
+
+    const result = await scoring.discoverForUser(USER_ID, query({ sort: 'match', limit: 3 }))
+
+    expect(result.items.map((job) => [job.id, job.match?.score])).toEqual([
+      [ids[2], 100],
+      [ids[1], 83],
+      [ids[0], 0],
+    ])
+    expect(result.items[0]?.match?.criteria[0]).toMatchObject({ criterion: 'skills' })
+  })
+
+  it('has no score while the profile is empty', async () => {
+    mockCandidates([candidate(ids[0] as string, { skills: ['java'] })])
+
+    const result = await service.discoverForUser(USER_ID, query())
+
+    expect(result.items[0]?.match).toBeNull()
+  })
+
   it('hides the companies the user avoids', async () => {
-    mockCandidates([])
+    mockCandidates([
+      candidate(ids[0] as string, { company: { name: 'Mercor, Inc.', normalizedName: 'mercor' } }),
+      candidate(ids[1] as string),
+    ])
     const avoiding = new JobsService(db as unknown as Prisma, {
       blockedCompaniesOf: async () => ['mercor', 'micro1'],
     })
 
-    await avoiding.discoverForUser(USER_ID, query())
+    const result = await avoiding.discoverForUser(USER_ID, query())
 
-    expect(candidateWhere()).toContainEqual({
-      company: { normalizedName: { notIn: ['mercor', 'micro1'] } },
-    })
+    expect(result.items.map((job) => job.id)).toEqual([ids[1]])
+    expect(result.total).toBe(1)
   })
 
   it('applies the simple filters in the database (including "not informed")', async () => {

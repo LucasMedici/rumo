@@ -21,6 +21,10 @@ Cada item tem o **porquê** e **quando** faz sentido. Marque `[x]` ao concluir (
   Na API de produção: `TRUST_PROXY=true` (atrás do proxy da plataforma, senão o rate limit vê o IP do
   proxy para todo mundo) e `CORS_ORIGIN` com o domínio da web. Conferir os headers de segurança
   (CSP, HSTS) no domínio real e testar o login com Google/GitHub depois do deploy.
+- [ ] **API na mesma região do banco** (2026-12-06): o Supabase está em `us-east-1`; da máquina do usuário cada ida e
+  volta ao banco custa ~150 ms (o banco em si responde em ~1 ms). Hospedar a API em `us-east-1` derruba isso para
+  ~1 ms por consulta. Já mitigado no dev: conexões mantidas por 5 min (abrir uma custava ~1 s) e `relationJoins` do
+  Prisma (relações numa consulta só). O `relationJoins` ainda é preview no Prisma 7: conferir a cada atualização.
 - [ ] **Publicar o login social com a identidade do Rumo** (GitHub e Google). Checklist detalhado
   na seção [Publicação do login social](#publicação-do-login-social) abaixo.
 - [ ] **Revisar a configuração do Auth em produção** (a base foi revisada na etapa 1d, em localhost):
@@ -172,3 +176,9 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
 - [ ] **Robôs para sites específicos**: avaliar site a site (termos de uso + robots.txt), como
   adapters opcionais. LinkedIn/Indeed/Glassdoor estão fora (proibido nos termos).
 - [ ] **Match semântico com embeddings** (`pgvector`) e análise por LLM sob demanda para as vagas do topo.
+- [ ] **Match Score: mais sinais e pesos editáveis** (etapa 10, 2026-12-06). Com as buscas já filtrando senioridade,
+  local e modalidade e um perfil com muitas tecnologias, quase todas as vagas ficam com nota alta (mediana ~88 nas 85
+  vagas reais); o usuário achou ok manter. Sinais que separariam mais, quando o perfil ganhar os campos: nível de
+  inglês exigido, anos de experiência pedidos, faixa salarial pretendida. A nota é calculada na leitura (sem tabela) e
+  os pesos são uma constante versionada (`MATCH_SCORE_VERSION`); criar `scoring_configs`/`job_match_scores` só se os
+  pesos virarem editáveis na tela ou o volume pedir ordenação no banco.

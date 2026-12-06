@@ -17,6 +17,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDismissJob, useRemoveJob, useRestoreJob, useSaveJob } from '@/features/jobs/api'
+import { MatchBadge } from '@/features/jobs/components/match-badge'
 import { SkillChips } from '@/features/jobs/components/skill-chips'
 import {
   formatLocation,
@@ -84,6 +85,7 @@ export function DiscoverItem({ job, selected, newSince, href, onDismissed }: Pro
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+        <MatchBadge match={job.match} />
         {job.seniority ? (
           <Badge variant="secondary">{SENIORITY_LABELS[job.seniority]}</Badge>
         ) : null}

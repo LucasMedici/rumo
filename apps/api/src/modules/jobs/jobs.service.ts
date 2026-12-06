@@ -5,6 +5,7 @@ import {
   type DiscoverResponse,
   type ImportJobInput,
   type JobDetail,
+  type Match,
   type MyJobsQuery,
   type MyJobsResponse,
   type Seniority,
@@ -17,6 +18,7 @@ import {
 import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors.js'
+import { type MatchableJob, type MatchProfile, scoreMatch } from '../scoring/match/match-score.js'
 import { cleanCompanyDisplayName, normalizeCompanyName } from './domain/company-name.js'
 import { locationScope } from './domain/location-scope.js'
 import type { RetentionCutoffs } from './domain/retention.js'
@@ -42,6 +44,8 @@ export class JobsService {
       homeCountryOf?: (sourceKey: string) => string | null
       /** Companies the user never wants to see (normalized names), hidden from "Descobrir". */
       blockedCompaniesOf?: (userId: string) => Promise<string[]>
+      /** The user's profile, for the Match Score of each job. */
+      matchProfileOf?: (userId: string) => Promise<MatchProfile>
     } = {},
   ) {}
 
@@ -82,9 +86,10 @@ export class JobsService {
     userId: string,
     { limit, cursor, status }: MyJobsQuery,
   ): Promise<MyJobsResponse> {
-    const [rows, groups] = await Promise.all([
+    const [rows, groups, match] = await Promise.all([
       this.listRows(userId, { limit, cursor, status }),
       this.prisma.userJob.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } }),
+      this.matcherFor(userId),
     ])
     const counts = Object.fromEntries(applicationStatuses.map((value) => [value, 0])) as Record<
       ApplicationStatus,
@@ -95,7 +100,7 @@ export class JobsService {
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
     return {
-      items: page.map((row) => toJobSummary(row.job)),
+      items: page.map((row) => toJobSummary(row.job, match(row.job))),
       nextCursor: hasMore ? (page.at(-1)?.jobId ?? null) : null,
       counts,
     }
@@ -117,26 +122,34 @@ export class JobsService {
    * filters run in the database; text and location use the same rules as the search criteria
    * (accents, "Remote - US"…), so they run here on the candidates — fine for the volume the
    * retention keeps (a few thousand at most). Saved jobs stay in the list, flagged `inList`.
+   * Every job gets its Match Score; `sort: 'match'` puts the best fits first (newest on ties).
    */
   async discoverForUser(userId: string, query: DiscoverQuery): Promise<DiscoverResponse> {
-    const blocked = (await this.options.blockedCompaniesOf?.(userId)) ?? []
-    const candidates = await this.prisma.job.findMany({
-      where: discoverWhere(userId, query, blocked),
-      orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
-      select: {
-        id: true,
-        title: true,
-        workMode: true,
-        countryCode: true,
-        locationText: true,
-        skills: true,
-        company: { select: { name: true } },
-        listings: { select: { sourceKey: true } },
-      },
-    })
+    // In parallel: each round trip to the database is slow from far away (~150 ms in dev).
+    const [blockedList, match, candidates] = await Promise.all([
+      this.options.blockedCompaniesOf?.(userId) ?? [],
+      this.matcherFor(userId),
+      this.prisma.job.findMany({
+        where: discoverWhere(userId, query),
+        orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          seniority: true,
+          workMode: true,
+          countryCode: true,
+          locationText: true,
+          skills: true,
+          company: { select: { name: true, normalizedName: true } },
+          listings: { select: { sourceKey: true } },
+        },
+      }),
+    ])
 
+    const blocked = new Set(blockedList)
     const locations = new Set(query.location ?? [])
     const filtered = candidates.filter((job) => {
+      if (blocked.has(job.company.normalizedName)) return false
       if (query.q && !matchesText(query.q, [job.title, job.company.name])) return false
       if (locations.size === 0) return true
       const scope = locationScope(job, this.homeCountryOf(job.listings))
@@ -146,6 +159,11 @@ export class JobsService {
     const skillCounts = countSkills(filtered)
     const wanted = query.skill ?? []
     const matching = filtered.filter((job) => wanted.every((skill) => job.skills.includes(skill)))
+    const scores = new Map(matching.map((job) => [job.id, match(job)]))
+    if (query.sort === 'match') {
+      // Stable sort: equal scores keep the newest first.
+      matching.sort((a, b) => (scores.get(b.id)?.score ?? -1) - (scores.get(a.id)?.score ?? -1))
+    }
 
     // Cursor = last id of the previous page (if it left the list meanwhile, start over).
     const after = query.cursor ? matching.findIndex((job) => job.id === query.cursor) + 1 : 0
@@ -160,7 +178,7 @@ export class JobsService {
     return {
       items: pageIds.flatMap((id) => {
         const row = byId.get(id)
-        return row ? [toJobSummary(row)] : []
+        return row ? [toJobSummary(row, scores.get(id) ?? null)] : []
       }),
       nextCursor: window.length > query.limit ? (pageIds.at(-1) ?? null) : null,
       total: matching.length,
@@ -178,7 +196,20 @@ export class JobsService {
   }
 
   async getForUser(userId: string, jobId: string): Promise<JobDetail> {
-    return toJobDetail(await this.findAccessible(userId, jobId), userId)
+    const [job, match] = await Promise.all([
+      this.findAccessible(userId, jobId),
+      this.matcherFor(userId),
+    ])
+    return toJobDetail(job, userId, match(job))
+  }
+
+  /** Scores jobs against the user's profile (null for every job while the profile is empty). */
+  private async matcherFor(
+    userId: string,
+  ): Promise<(job: MatchableJob & { listings: { sourceKey: string }[] }) => Match | null> {
+    const profile = await this.options.matchProfileOf?.(userId)
+    if (!profile) return () => null
+    return (job) => scoreMatch(job, profile, this.homeCountryOf(job.listings))
   }
 
   /** Adds a job found by the user's searches to their list. Idempotent. */
@@ -504,11 +535,7 @@ function countSkills(jobs: { skills: string[] }[]): { skill: string; count: numb
 }
 
 /** "Descobrir" filters that the database can apply (text and location are applied in code). */
-function discoverWhere(
-  userId: string,
-  query: DiscoverQuery,
-  blockedCompanies: string[] = [],
-): PrismaTypes.JobWhereInput {
+function discoverWhere(userId: string, query: DiscoverQuery): PrismaTypes.JobWhereInput {
   const and: PrismaTypes.JobWhereInput[] = [
     {
       searches: {
@@ -519,9 +546,6 @@ function discoverWhere(
     // Dismissed jobs are hidden, unless the user is looking for them (to restore one).
     query.dismissed ? { dismissals: { some: { userId } } } : { dismissals: { none: { userId } } },
   ]
-  if (blockedCompanies.length > 0) {
-    and.push({ company: { normalizedName: { notIn: blockedCompanies } } })
-  }
   if (query.seniority?.length) {
     const known = query.seniority.filter((value): value is Seniority => value !== UNKNOWN)
     and.push({

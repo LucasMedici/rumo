@@ -24,6 +24,7 @@ describe('filtersFromParams', () => {
       skill: ['nodejs'],
       newOnly: true,
       dismissed: true,
+      sort: 'recent',
     })
   })
 
@@ -85,5 +86,22 @@ describe('activeFilterCount', () => {
     expect(
       activeFilterCount({ ...EMPTY_FILTERS, q: 'x', seniority: ['mid', 'senior'], newOnly: true }),
     ).toBe(4)
+  })
+})
+
+describe('sort', () => {
+  it('reads and writes "ordem=compatibilidade", keeping the default out of the URL', () => {
+    const filters = filtersFromParams(new URLSearchParams('ordem=compatibilidade&nivel=mid'))
+    expect(filters).toMatchObject({ sort: 'match', seniority: ['mid'] })
+    expect(filtersToParams(filters, new URLSearchParams()).toString()).toBe(
+      'nivel=mid&ordem=compatibilidade',
+    )
+    expect(discoverApiParams(filters, null).get('sort')).toBe('match')
+    expect(filtersToParams(EMPTY_FILTERS, new URLSearchParams()).toString()).toBe('')
+    expect(filtersFromParams(new URLSearchParams('ordem=outra')).sort).toBe('recent')
+  })
+
+  it('is not counted as a filter', () => {
+    expect(activeFilterCount({ ...EMPTY_FILTERS, sort: 'match' })).toBe(0)
   })
 })

@@ -22,6 +22,7 @@ import {
   WORK_MODE_LABELS,
 } from '../format'
 import { AppliedPrompt, useAppliedPrompt } from './applied-prompt'
+import { MatchBreakdown } from './match-breakdown'
 import { RemoveJobButton } from './remove-job-button'
 import { SkillChips } from './skill-chips'
 import { TrackingPanel } from './tracking-panel'
@@ -135,6 +136,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
           </CardContent>
         </Card>
       ) : null}
+
+      <MatchBreakdown jobId={job.id} match={job.match} />
 
       <JobSkills jobId={job.id} skills={job.skills} />
 

@@ -22,7 +22,7 @@ import {
   filtersFromParams,
   filtersToParams,
 } from '../filters'
-import { FilterBar } from './discover-filters'
+import { FilterBar, SortMenu } from './discover-filters'
 import { DiscoverItem } from './discover-item'
 
 /**
@@ -175,7 +175,7 @@ export function DiscoverView() {
         </div>
       ) : jobs.length === 0 ? (
         filtering ? (
-          <NoMatches onClear={() => setFilters(EMPTY_FILTERS)} />
+          <NoMatches onClear={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })} />
         ) : (
           <EmptyState />
         )
@@ -184,15 +184,24 @@ export function DiscoverView() {
           {/* min-w-0: grid items default to their content width, so long titles would overflow. */}
           <div
             // minmax(0, 1fr): no item (long title, "Descartada" notice) can widen the column.
-            className={`grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 transition-opacity lg:overflow-y-auto lg:pr-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
+            // relative: absolutely positioned bits (sr-only texts) stay inside the scrolling column;
+            // otherwise they stretch the page below the screen and the whole page scrolls.
+            className={`relative grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 transition-opacity lg:overflow-y-auto lg:pr-2 ${isPlaceholderData ? 'opacity-60' : ''}`}
           >
             {dismissed ? (
               <DismissedNotice key={dismissed.id} job={dismissed} onClose={closeNotice} />
             ) : null}
-            <p className="text-muted-foreground text-xs tabular-nums" aria-live="polite">
-              {total} {total === 1 ? 'vaga' : 'vagas'}
-              {filtering ? ' com esses filtros' : ''}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-muted-foreground text-xs tabular-nums" aria-live="polite">
+                {total} {total === 1 ? 'vaga' : 'vagas'}
+                {filtering ? ' com esses filtros' : ''}
+              </p>
+              <SortMenu
+                value={filters.sort}
+                onChange={(sort) => setFilters({ ...filters, sort })}
+                canSortByMatch={jobs.some((job) => job.match !== null)}
+              />
+            </div>
             <ul className="grid min-w-0 gap-3" aria-label="Vagas encontradas">
               {jobs.map((job) => (
                 <li key={job.id} className="min-w-0">
@@ -221,7 +230,7 @@ export function DiscoverView() {
           {isDesktop ? (
             <section
               aria-label="Vaga selecionada"
-              className="min-w-0 overflow-y-auto rounded-xl border bg-background p-6"
+              className="relative min-w-0 overflow-y-auto rounded-xl border bg-background p-6"
             >
               {selectedId ? (
                 <DetailPanel id={selectedId} onDismissed={handleDismissed} />

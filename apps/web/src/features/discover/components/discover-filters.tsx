@@ -8,7 +8,7 @@ import {
   UNKNOWN,
   workModes,
 } from '@rumo/contracts'
-import { ChevronDown, EyeOff, Search, Sparkles, X } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, EyeOff, Search, Sparkles, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -134,7 +134,7 @@ export function FilterBar({ filters, onChange, skillCounts, hasLatestSearch }: P
             variant="ghost"
             size="sm"
             className="shrink-0"
-            onClick={() => onChange(EMPTY_FILTERS)}
+            onClick={() => onChange({ ...EMPTY_FILTERS, sort: filters.sort })}
           >
             <X aria-hidden="true" />
             Limpar
@@ -142,6 +142,51 @@ export function FilterBar({ filters, onChange, skillCounts, hasLatestSearch }: P
         ) : null}
       </div>
     </div>
+  )
+}
+
+const SORT_LABELS: Record<DiscoverFilters['sort'], string> = {
+  recent: 'Mais recentes',
+  match: 'Mais compatíveis',
+}
+
+/** "Mais recentes" / "Mais compatíveis" (Match Score), next to the result count. */
+export function SortMenu({
+  value,
+  onChange,
+  canSortByMatch,
+}: {
+  value: DiscoverFilters['sort']
+  onChange: (sort: DiscoverFilters['sort']) => void
+  /** Without a profile there is no score to sort by. */
+  canSortByMatch: boolean
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="xs" className="text-muted-foreground" />}
+      >
+        <ArrowDownUp aria-hidden="true" />
+        <span className="sr-only">Ordenar por: </span>
+        {SORT_LABELS[value]}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next) => onChange(next === 'match' ? 'match' : 'recent')}
+        >
+          <DropdownMenuRadioItem value="recent">{SORT_LABELS.recent}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="match" disabled={!canSortByMatch}>
+            {SORT_LABELS.match}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        {canSortByMatch ? null : (
+          <p className="px-2 py-1.5 text-muted-foreground text-xs">
+            Preencha o Perfil para ordenar por compatibilidade.
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

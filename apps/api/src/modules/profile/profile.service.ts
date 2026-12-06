@@ -7,6 +7,7 @@ import {
 } from '@rumo/contracts'
 import type { Prisma } from '../../infra/prisma.js'
 import { normalizeCompanyName } from '../jobs/domain/company-name.js'
+import type { MatchProfile } from '../scoring/match/match-score.js'
 
 const known = new Set<string>(skillSlugs)
 
@@ -31,6 +32,18 @@ export class ProfileService {
       targetRoles: profile?.targetRoles ?? [],
       blockedCompanies: profile?.blockedCompanies ?? [],
       updatedAt: profile?.updatedAt.toISOString() ?? null,
+    }
+  }
+
+  /** What the Match Score compares the jobs with. */
+  async matchProfile(userId: string): Promise<MatchProfile> {
+    const profile = await this.get(userId)
+    return {
+      skills: new Map(profile.skills.map((entry) => [entry.skill, entry.level])),
+      targetSeniorities: profile.targetSeniorities,
+      locations: profile.locations,
+      workModes: profile.workModes,
+      targetRoles: profile.targetRoles,
     }
   }
 

@@ -42,6 +42,7 @@ const detail: JobDetail = {
   postedAt: null,
   firstSeenAt: '2026-11-25T00:00:00.000Z',
   sources: [{ key: 'manual', name: 'Manual import', url: null }],
+  match: null,
   editable: true,
 }
 
@@ -259,13 +260,14 @@ describe('GET /discover', () => {
     expect(ctx.jobsService.discoverForUser).toHaveBeenCalledWith(USER_ID, {
       limit: 10,
       cursor: JOB_ID,
+      sort: 'recent',
     })
   })
 
   it('parses the filters from the query string (comma-separated lists)', async () => {
     const response = await ctx.app.inject({
       method: 'GET',
-      url: '/discover?q=node&seniority=mid,unknown&workMode=remote&location=brazil,remote_international&source=himalayas&skill=nodejs,postgresql&foundSince=2026-11-30T12:00:00.000Z',
+      url: '/discover?q=node&seniority=mid,unknown&workMode=remote&location=brazil,remote_international&source=himalayas&skill=nodejs,postgresql&foundSince=2026-11-30T12:00:00.000Z&sort=match',
       headers: AUTH,
     })
 
@@ -279,6 +281,7 @@ describe('GET /discover', () => {
       source: ['himalayas'],
       skill: ['nodejs', 'postgresql'],
       foundSince: '2026-11-30T12:00:00.000Z',
+      sort: 'match',
     })
   })
 

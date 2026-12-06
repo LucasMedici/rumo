@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { boardIdSchema } from './company-boards.ts'
-import { seniorities, workModes } from './jobs.ts'
+import { searchLocations, seniorities, workModes } from './job-enums.ts'
 
 // ─── Sources ─────────────────────────────────────────────────────────────────────────────
 
@@ -64,10 +64,6 @@ export const searchSourceSchema = z.discriminatedUnion('key', [
 export type SearchSource = z.infer<typeof searchSourceSchema>
 
 // ─── Saved searches ──────────────────────────────────────────────────────────────────────
-
-/** Where the job is: in Brazil (on-site, hybrid or remote) or remote abroad accepting Brazil. */
-export const searchLocations = ['brazil', 'remote_international'] as const
-export type SearchLocation = (typeof searchLocations)[number]
 
 const term = z.string().trim().min(1).max(60)
 

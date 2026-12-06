@@ -34,8 +34,8 @@ export function ProfileView() {
       <div>
         <h1 className="text-balance font-semibold text-2xl tracking-tight">Perfil</h1>
         <p className="text-muted-foreground text-sm">
-          O que você sabe e o que procura. O Rumo usa isso para mostrar, em cada vaga, quais
-          tecnologias você já tem (e, em breve, para dar uma nota de compatibilidade).
+          O que você sabe e o que procura. O Rumo usa isso para dar a cada vaga uma nota de
+          compatibilidade (0 a 100), com os motivos, e para mostrar quais tecnologias você já tem.
         </p>
       </div>
       {isPending ? (
@@ -156,7 +156,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
             name="targetRoles"
             label="Cargos de interesse"
             placeholder="Ex.: Backend, FDE, AI Engineer"
-            hint="Separe por vírgula."
+            hint="Separe por vírgula. Conta pontos na compatibilidade quando o título da vaga tem um deles."
             defaultValue={profile.targetRoles.join(', ')}
           />
           <TextareaField

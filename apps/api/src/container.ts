@@ -52,6 +52,7 @@ export function createContainer(env: Env): Container {
     homeCountryOf: (sourceKey) =>
       registry.keys().includes(sourceKey) ? (registry.get(sourceKey).homeCountry ?? null) : null,
     blockedCompaniesOf: (userId) => profileService.blockedCompanies(userId),
+    matchProfileOf: (userId) => profileService.matchProfile(userId),
   })
   const retentionPolicy = {
     maxPostingAgeDays: env.RETENTION_MAX_POSTING_AGE_DAYS,

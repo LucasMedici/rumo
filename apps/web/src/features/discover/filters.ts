@@ -1,4 +1,5 @@
 import {
+  type DiscoverSort,
   searchLocations,
   seniorities,
   skillSlugs,
@@ -21,6 +22,8 @@ export type DiscoverFilters = {
   newOnly: boolean
   /** Only the dismissed jobs (to restore one); otherwise they are hidden. */
   dismissed: boolean
+  /** Newest first or best fit first (Match Score). Not a filter: "Limpar" keeps it. */
+  sort: DiscoverSort
 }
 
 export const EMPTY_FILTERS: DiscoverFilters = {
@@ -33,6 +36,7 @@ export const EMPTY_FILTERS: DiscoverFilters = {
   skill: [],
   newOnly: false,
   dismissed: false,
+  sort: 'recent',
 }
 
 /** URL keys (pt-BR, they show in the address bar): /discover?nivel=mid&onde=brazil&novas=1 */
@@ -46,7 +50,11 @@ const KEYS = {
   skill: 'tecnologia',
   newOnly: 'novas',
   dismissed: 'descartadas',
+  sort: 'ordem',
 } as const
+
+/** ?ordem=compatibilidade (the default, newest first, stays out of the URL). */
+const BEST_FIT = 'compatibilidade'
 
 const ALLOWED = {
   seniority: new Set<string>([...seniorities, UNKNOWN]),
@@ -73,6 +81,7 @@ export function filtersFromParams(params: URLSearchParams): DiscoverFilters {
     skill: list('skill'),
     newOnly: params.get(KEYS.newOnly) === '1',
     dismissed: params.get(KEYS.dismissed) === '1',
+    sort: params.get(KEYS.sort) === BEST_FIT ? 'match' : 'recent',
   }
 }
 
@@ -91,6 +100,7 @@ export function filtersToParams(
   }
   if (filters.newOnly) params.set(KEYS.newOnly, '1')
   if (filters.dismissed) params.set(KEYS.dismissed, '1')
+  if (filters.sort === 'match') params.set(KEYS.sort, BEST_FIT)
   return params
 }
 
@@ -107,6 +117,7 @@ export function discoverApiParams(
   }
   if (filters.newOnly && latestSearchStartedAt) params.set('foundSince', latestSearchStartedAt)
   if (filters.dismissed) params.set('dismissed', 'true')
+  if (filters.sort === 'match') params.set('sort', 'match')
   return params
 }
 

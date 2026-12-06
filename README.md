@@ -109,7 +109,7 @@ rumo/
 - [x] Favorites and application tracking
 - [x] Professional profile and skills taxonomy
 - [ ] Job Quality Score
-- [ ] Candidate Match Score
+- [x] Candidate Match Score
 - [ ] Resume Generator
 - [ ] Interview Simulator
 

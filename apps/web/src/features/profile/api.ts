@@ -26,8 +26,11 @@ export function useUpdateProfile() {
       }),
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKeys.profile, profile)
-      // Avoided companies leave "Descobrir" right away.
-      return queryClient.invalidateQueries({ queryKey: ['discover'] })
+      // Avoided companies leave "Descobrir" right away, and every Match Score changes.
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['discover'] }),
+        queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+      ])
     },
   })
 }

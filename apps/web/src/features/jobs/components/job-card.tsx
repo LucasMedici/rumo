@@ -9,6 +9,7 @@ import { skillLevels } from '@/features/profile/match'
 import { cn } from '@/lib/utils'
 import { formatLocation, formatSalary, jobDateLabel, SENIORITY_LABELS } from '../format'
 import { APPLICATION_STATUS_BADGE, APPLICATION_STATUS_LABELS } from '../tracking'
+import { MatchBadge } from './match-badge'
 import { SkillChips } from './skill-chips'
 
 export function JobCard({ job }: { job: JobSummary }) {
@@ -31,6 +32,7 @@ export function JobCard({ job }: { job: JobSummary }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <MatchBadge match={job.match} />
           {job.tracking ? (
             <span
               className={cn(

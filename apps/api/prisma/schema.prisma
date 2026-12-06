@@ -4,8 +4,11 @@
 // Naming: snake_case in Postgres (@map/@@map), camelCase in TypeScript.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  /// Loads `include`d relations in the same query (JOINs) instead of one query per relation:
+  /// each round trip to the database costs ~150 ms from a machine far from the Supabase region.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { searchLocations } from './job-enums.ts'
 import { jobListResponseSchema, listJobsQuerySchema, seniorities, workModes } from './jobs.ts'
+import { discoverSortSchema } from './match.ts'
 import { queryList as list } from './query.ts'
 import { skillSlugSchema } from './skills.ts'
-import { searchLocations } from './sources.ts'
 
 /** "Not informed": jobs whose source didn't say (a value of its own in the filters). */
 export const UNKNOWN = 'unknown'
@@ -29,6 +30,8 @@ export const discoverQuerySchema = listJobsQuerySchema.extend({
   skill: list(skillSlugSchema, 10).optional(),
   /** true: only the dismissed jobs (to restore one). By default they are hidden. */
   dismissed: z.stringbool().optional(),
+  /** Newest first (default) or best fit with the profile first (Match Score). */
+  sort: discoverSortSchema.default('recent'),
 })
 export type DiscoverQuery = z.infer<typeof discoverQuerySchema>
 

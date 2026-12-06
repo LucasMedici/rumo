@@ -44,7 +44,7 @@ Todas legítimas, sem login:
 
 - **HN "Who is hiring"** [V]: a thread de novembro linka 33 boards distintos (94 links para o Ashby).
 - **Índice do Common Crawl (CDX)** [V]: no `CC-MAIN-2026-47`, `jobs.ashbyhq.com/*` deu 309 empresas nas primeiras 3.000 linhas e `job-boards.greenhouse.io/*` deu 148 (paginado: há mais).
-- **Sondar uma lista conhecida** (diretório do YC, empresas de IA, techs brasileiras) nos três ATS: três GETs baratos por empresa.
+- **Sondar uma lista conhecida** (diretório do YC, empresas de IA, techs brasileiras) nos três ATS: três GETs baratos por empresa. Para o YC, ver a seção F (taxa de acerto e falsos positivos medidos).
 - Buscadores funcionariam, mas os termos do Google proíbem consultas automatizadas [I].
 
 ### Empresas brasileiras com volume nos ATS [V]
@@ -111,6 +111,61 @@ Não encontradas pelos tokens óbvios: Mistral, Rippling.
 - **Termos para identificar** (no título, sem diferenciar maiúsculas): `forward[- ]deployed`, `\bFDE\b`, `deployment (engineer|strategist)`, `applied (AI|ML)`, `AI engineer`, `AI (solutions|deployment) (engineer|architect)`, `solutions (engineer|architect)`, `agent (engineer|development)`, `LLM`, `GenAI`, `AI product engineer`, `customer engineer`.
 - **Olhar também a descrição**: "Software Engineer, Agent" (Sierra) escapa dos termos, e "Forward Deployed **Banker**" (Hebbia) casa sem ser vaga de engenharia.
 
+## F. Y Combinator (pesquisa de 2026-12-06)
+
+Motivação: o YC tem muitas startups contratando de fato (o vídeo resumido em `video-vagas-gringa.md` indica o
+diretório do YC como fonte de empresas-alvo).
+
+### O que pode e o que não pode
+
+- **Não pode:** coletar `ycombinator.com` (vagas em `/companies/{slug}/jobs`, `/jobs`) nem o Work at a Startup.
+  Os termos do YC (ycombinator.com/legal) dizem: "you will not engage in or use any data mining, robots,
+  scraping or similar data gathering or extraction methods" [V]. O robots.txt bloqueia `/companies?*` [V].
+- **Lista de empresas:** [yc-oss/api](https://github.com/yc-oss/api), um espelho **não oficial** do diretório,
+  em JSON estático no GitHub Pages, atualizado todo dia [V]. Tem 6.414 empresas, e
+  `companies/hiring.json` traz **1.480 contratando** [V]. Campos úteis: `name`, `slug`, `website`, `regions`,
+  `tags`, `industry`, `team_size`, `batch`, `isHiring`. O espelho lê o índice Algolia do site do YC, ou seja,
+  o dado vem do YC por um terceiro: **zona cinzenta**. Para uso pessoal o risco é baixo, e usamos só nome, site e
+  região para achar o ATS (como já decidido: "a lista do YC só serve para descobrir os ATS"). Reavaliar antes de
+  virar SaaS. Há também `changes/latest.json` para atualizar de forma incremental.
+- **API oficial do HN:** `hacker-news.firebaseio.com/v0/jobstories.json` lista os posts "X (YC W24) is
+  hiring" [V]. São só ~31 posts, mas muitos apontam direto para o ATS (`jobs.ashbyhq.com/weave-os`, Dover) ou para
+  o site da empresa. Complementa o "Who is hiring" na descoberta.
+
+### Regiões das 1.480 empresas contratando [V]
+
+EUA/Canadá 1.228 · Remote 730 · Partly Remote 550 · Fully Remote 180 · Europa 123 · Índia 56 ·
+**Latin America 16 · Brazil 4** (Rappi, Belvo, Conta Simples, Runa, Okteto, 99minutos…).
+
+### Achar o ATS pelo slug [V]
+
+Amostra aleatória de 60 empresas contratando. Para cada uma, testamos nos três ATS o slug do YC, o slug sem
+sufixo `-2`, o nome do domínio e o nome da empresa:
+
+- **26 de 60 (43%) tinham página**: 23 Ashby, 2 Greenhouse, 1 Lever, com 301 vagas no total. Projetando: ~640
+  das 1.480 empresas.
+- **Falso positivo: 3 de 26.** O slug genérico achou a página de outra empresa com o mesmo nome: `stream` é a
+  getstream.io (a do YC é a stream.claims), `axiom` no Greenhouse é uma empresa de talentos jurídicos (a do YC é a
+  axiom.trade) e `conduit` é uma empresa de blockchain. **Toda página achada precisa de confirmação**: o domínio
+  da empresa aparecer no texto das vagas (só 9 de 23 tinham) ou o site da empresa linkar para aquela página. Na
+  dúvida, não ativar (mesma regra conservadora da deduplicação).
+- As outras ~57% usam outro ATS (Dover, Workable, Rippling…) ou só o job board do próprio YC, que está fora.
+
+### Como entraria no Rumo
+
+Mesma estrutura da etapa 4.5 (`CompanyBoardsService`, `company_boards`):
+
+1. Descoberta semanal: baixar o `hiring.json` e pré-filtrar por região (Remote, Fully Remote, Latin America,
+   Brazil: ~750 empresas).
+2. Testar os slugs nos três ATS; confirmar a página; gravar em `company_boards` e **guardar também o "não
+   achei"**, para não repetir os testes toda semana.
+3. Ativar para o usuário **só as empresas com vagas que batem com as buscas**, como já faz a descoberta do HN.
+   Cada empresa ativa é um download por "Buscar vagas", então não dá para ativar as ~640.
+4. Somar os `jobstories` do HN na descoberta (barato, links diretos para o ATS).
+
+Custo: a primeira passada faz no máximo ~9.000 requisições (~750 empresas × 4 slugs × 3 ATS), quase todas 404
+rápidas; depois, só as empresas novas e as mudanças.
+
 ## O que NÃO fazer
 
 - **Nada de robô, coleta de endpoints "guest" ou automação logada no LinkedIn**: fere o §8.2 e o robots.txt, o risco de banimento é real e há precedente judicial.
@@ -138,4 +193,5 @@ Não encontradas pelos tokens óbvios: Mistral, Rippling.
 - Gupy: [Termos de uso](https://www.gupy.io/termos-de-uso-recrutamento-e-selecao-candidatos) · [robots.txt](https://portal.gupy.io/robots.txt)
 - LinkedIn: [User Agreement](https://www.linkedin.com/legal/user-agreement) · [robots.txt](https://www.linkedin.com/robots.txt) · [Ajuda sobre automação](https://www.linkedin.com/help/linkedin/answer/a1341387) · [Job Posting API](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/overview) · [hiQ x LinkedIn](https://newmedialaw.proskauer.com/2022/12/08/hiq-and-linkedin-reach-proposed-settlement-in-landmark-scraping-case/)
 - E-mail: [Escopos do Gmail](https://developers.google.com/workspace/gmail/api/auth/scopes) · [Verificação OAuth do Google](https://support.google.com/cloud/answer/13464323) · [Cloudflare Email Routing](https://developers.cloudflare.com/email-routing/limits/)
+- YC (2026-12-06): [yc-oss/api](https://github.com/yc-oss/api) · [Empresas contratando (JSON)](https://yc-oss.github.io/api/companies/hiring.json) · [HN API](https://github.com/HackerNews/API) · [robots.txt do YC](https://www.ycombinator.com/robots.txt)
 - FDE: [Termos do YC](https://www.ycombinator.com/legal) · [Termos do Wellfound](https://wellfound.com/terms) · [robots.txt do WaaS](https://www.workatastartup.com/robots.txt)

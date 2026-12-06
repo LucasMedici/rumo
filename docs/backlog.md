@@ -157,13 +157,34 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   (full-text com `tsvector` + `unaccent`: hoje o texto procura só em cargo e empresa, para evitar ruído). O texto e o
   "Onde" são aplicados em código sobre as candidatas (volume pequeno pela retenção); se o Descobrir passar de
   alguns milhares de vagas, levar para o banco (colunas normalizadas / `pg_trgm`).
-- [ ] **Empresas: colar link e ignorar** (2026-12-03): a etapa 4.5 deixou as empresas automáticas, sem tela (decisão do
-  usuário). Ficaram de fora: colar o link do site de carreira de uma empresa específica e ignorar uma empresa que só
-  traz ruído. Se fizer falta, entra dentro de "Filtros de busca" (o `parseBoardUrl` já existe).
+- [ ] **Empresas-alvo: colar link e ignorar** (2026-12-03; reforçado em 2026-12-06): a etapa 4.5 deixou as empresas
+  automáticas, sem tela (decisão do usuário). Ficaram de fora: colar o link do site de carreira de uma empresa específica
+  e ignorar uma empresa que só traz ruído. O vídeo resumido em `docs/research/video-vagas-gringa.md` recomenda justamente
+  manter uma lista de 30 a 50 empresas-alvo e conferir toda semana: é o "colar link" com uma lista. Entra dentro de
+  "Filtros de busca" (o `parseBoardUrl` já existe), sem virar uma tela de Empresas.
 - [ ] **Descoberta de empresas: mais fontes e controle persistente** (2026-12-03): hoje só o "Who is hiring" do HN, com
   o limite de 1x por semana guardado em memória (reiniciar a API libera uma nova procura). Ideias: Common Crawl (milhares
   de boards, muito ruído), guardar a data da última procura no banco, e desativar sozinho empresas que passam semanas
   sem vagas que batem com as buscas (cada empresa ativa é um download por busca).
+- [ ] **Empresas do Y Combinator na descoberta** (pesquisado em 2026-12-06, detalhes em
+  `docs/research/fontes-de-vagas.md`, seção F). Lista de empresas pelo espelho não oficial yc-oss (1.480 contratando,
+  ~750 remotas ou na América Latina); testar o slug nos três ATS (43% de acerto na amostra, **~12% de falsos
+  positivos** por nomes genéricos, então confirmar cada página antes de gravar); guardar também o "não achei"; ativar
+  só as empresas com vagas que batem com as buscas, como a descoberta do HN. Somar os `jobstories` da API oficial do HN.
+  **Nunca** coletar `ycombinator.com` nem o Work at a Startup (os termos proíbem). A lista vem do índice do site do YC
+  por um terceiro: aceitável para uso pessoal, reavaliar antes de virar SaaS. Cabe como uma sub-etapa curta (estilo 4.5)
+  quando o usuário decidir.
+- [ ] **Ler a descrição para saber se a vaga aceita o Brasil** (2026-12-06, do vídeo em
+  `docs/research/video-vagas-gringa.md`). Hoje `location-scope.ts` olha só o campo de localização, então uma vaga
+  "Remote" com "must be authorized to work in the US" no texto passa. Função pura em `jobs/domain/`, testada com
+  descrições reais: **bloqueia** "authorized to work in the US", "US citizens only", "security clearance", "US time
+  zones only", "no visa sponsorship" (em vaga fora do Brasil); **reforça** "LATAM", "South America", "contractor",
+  "Deel", "Remote.com". Decidir na hora se tira a vaga do Descobrir ou vira critério do Quality Score (**etapa 9**, a$
+  próxima), junto dos outros sinais do vídeo: salário publicado, data recente e origem no ATS.
+- [ ] **Termos novos nas buscas prontas** (2026-12-06, do vídeo): "agentic ai engineer" e "ai automation engineer" na
+  busca de AI Engineer (busca 9 em `docs/research/termos-de-vagas.md`), e avaliar uma busca de **Design Engineer**
+  (Design Engineer, Product Engineer, UI Engineer). "Solutions Engineer" continua de fora de propósito (costuma ser
+  pré-venda). As buscas prontas estão na conta do usuário (criadas por script): atualizar lá e no documento.
 - [ ] **Chave da Himalayas** (opcional, grátis em himalayas.app/signup/developer): sem chave os limites não são
   publicados; com chave, 60 req/min. Configurar `HIMALAYAS_API_KEY` se aparecer erro 429 nas buscas.
 - [ ] **Ingestão de alertas por e-mail** (LinkedIn, Gupy, Indeed, Glassdoor) — o único caminho limpo para

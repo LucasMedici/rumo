@@ -118,6 +118,16 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   vários usuários (ninguém vai clicar por eles) ou se o dono quiser alertas de vagas novas. Quando voltar:
   worker separado (`worker.ts`), pg-boss no schema `pgboss` sem acesso de `anon`/`authenticated`.
 
+## 🔁 Etapa 6 — Deduplicação entre fontes (adiada em 2026-12-08)
+
+- [ ] **Juntar a mesma vaga vinda de fontes diferentes** (uma vaga com vários `job_listings`; conservador: na dúvida,
+  não fundir; fusões rastreáveis; funções puras em `jobs/domain/`). **Adiada por decisão do usuário:** em 2026-12-08,
+  das 230 vagas do banco, **nenhuma** aparecia repetida entre fontes, e o Descobrir não tinha duplicatas (só 2 pares
+  com o mesmo cargo na mesma empresa e na mesma fonte, que são vagas diferentes). **Fazer quando aparecerem vagas
+  repetidas no Descobrir**, o que é provável depois de fontes que se sobrepõem (empresas do YC nos mesmos ATS,
+  Jobicy/RemoteOK junto da Himalayas). Para medir: agrupar por `companies.normalized_name` + título normalizado
+  (`words`) e contar grupos com mais de uma fonte.
+
 ## 🎨 Produto e interface
 
 - [x] **Etapa de design — arquitetura e cores (2026-11-25).** Menu lateral de hub; tema claro (verde
@@ -166,23 +176,17 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   o limite de 1x por semana guardado em memória (reiniciar a API libera uma nova procura). Ideias: Common Crawl (milhares
   de boards, muito ruído), guardar a data da última procura no banco, e desativar sozinho empresas que passam semanas
   sem vagas que batem com as buscas (cada empresa ativa é um download por busca).
-- [ ] **Empresas do Y Combinator na descoberta** (pesquisado em 2026-12-06, detalhes em
-  `docs/research/fontes-de-vagas.md`, seção F). Lista de empresas pelo espelho não oficial yc-oss (1.480 contratando,
-  ~750 remotas ou na América Latina); testar o slug nos três ATS (43% de acerto na amostra, **~12% de falsos
-  positivos** por nomes genéricos, então confirmar cada página antes de gravar); guardar também o "não achei"; ativar
-  só as empresas com vagas que batem com as buscas, como a descoberta do HN. Somar os `jobstories` da API oficial do HN.
-  **Nunca** coletar `ycombinator.com` nem o Work at a Startup (os termos proíbem). A lista vem do índice do site do YC
-  por um terceiro: aceitável para uso pessoal, reavaliar antes de virar SaaS. Cabe como uma sub-etapa curta (estilo 4.5)
-  quando o usuário decidir.
+- [ ] **Empresas do Y Combinator na descoberta** (pesquisado em 2026-12-06; **testado em 2026-12-08 e adiado**,
+  detalhes em `docs/research/fontes-de-vagas.md`, seção F). O experimento achou 216 empresas confirmadas nos ATS
+  (4.311 vagas), mas **só 3 vagas** servem para as buscas do usuário (Brasil ou remoto aceitando o Brasil): o
+  "Remote" do YC é quase sempre remoto nos EUA. Retomar só se o usuário quiser vagas com relocação ou se aparecer
+  um jeito barato de filtrar por região antes de testar os ATS. Se retomar: confirmar pelo domínio **exato**
+  (`publicWebsite` do Ashby, link na página do board ou domínio no texto das vagas), nunca pelo nome do domínio.
 - [ ] **Quality Score: próximos sinais** (etapa 9, 2026-12-08). A v1 mostra selos (salário, direto da empresa, recente,
   contrata de fora, parada há mais de 30 dias, só EUA). Ideias, se fizer falta: filtro "Esconder vagas com aviso" no
   Descobrir; "per hour"/"$X/hr" como sinal de gig; descrição muito curta; "no visa sponsorship" (ficou de fora por ser
   ambíguo: aparece em vagas remotas que contratam na LATAM). Vagas "só EUA" gravadas antes da etapa 9 continuam no
   banco com o selo de aviso (nenhuma na data); a busca não grava novas.
-- [ ] **Termos novos nas buscas prontas** (2026-12-06, do vídeo): "agentic ai engineer" e "ai automation engineer" na
-  busca de AI Engineer (busca 9 em `docs/research/termos-de-vagas.md`), e avaliar uma busca de **Design Engineer**
-  (Design Engineer, Product Engineer, UI Engineer). "Solutions Engineer" continua de fora de propósito (costuma ser
-  pré-venda). As buscas prontas estão na conta do usuário (criadas por script): atualizar lá e no documento.
 - [ ] **Chave da Himalayas** (opcional, grátis em himalayas.app/signup/developer): sem chave os limites não são
   publicados; com chave, 60 req/min. Configurar `HIMALAYAS_API_KEY` se aparecer erro 429 nas buscas.
 - [ ] **Ingestão de alertas por e-mail** (LinkedIn, Gupy, Indeed, Glassdoor) — o único caminho limpo para

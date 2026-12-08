@@ -166,6 +166,26 @@ Mesma estrutura da etapa 4.5 (`CompanyBoardsService`, `company_boards`):
 Custo: a primeira passada faz no máximo ~9.000 requisições (~750 empresas × 4 slugs × 3 ATS), quase todas 404
 rápidas; depois, só as empresas novas e as mudanças.
 
+### Experimento de 2026-12-08: vale a pena para o usuário? [V]
+
+Testamos as **730** empresas contratando com região Remote, Fully Remote, Latin America ou Brazil (yc-oss
+`hiring.json`, 1.472 empresas). Para cada uma, 4 variações de slug nos três ATS, com até 4 requisições
+simultâneas por site: **3.737 requisições em 2,5 min**.
+
+- **285 tinham alguma página; 216 confirmadas** (184 Ashby, 32 Greenhouse, 10 Lever), com **4.311 vagas**.
+- **Confirmação confiável:** o site da empresa no YC é igual ao `publicWebsite` da página do Ashby
+  (`jobs.ashbyhq.com/{slug}` traz esse campo no HTML), ou o domínio aparece na página do board ou no texto das
+  vagas. **Comparar só o nome do domínio é perigoso:** `conduit.ai` × `conduit.xyz`, `parallel.bio` ×
+  `parallel.ai`, `atomic.industries` × `atomic.vc` e `morpho.ai` × `morpho.org` são empresas diferentes. Com o
+  domínio exato, todos os falsos positivos conhecidos caem. Greenhouse e Lever às vezes não mostram o site
+  (Algolia, Flexport, Checkr ficaram sem confirmação: perda aceitável, na dúvida não ativar).
+- **Resultado com as buscas do usuário:** das 4.311 vagas, 214 batem com o cargo, mas **só 3** são no Brasil ou
+  remotas aceitando o Brasil (Taktile, Gigs, ARQ). As outras são em San Francisco, Nova York, Londres, Tóquio,
+  Bengaluru ou "Remote" nos EUA. O "Remote" do diretório do YC quase sempre significa remoto nos EUA.
+- **Conclusão:** para quem mora no Brasil, o YC rende quase nada pelo custo (milhares de requisições por semana).
+  **Não integrado** (decisão em 2026-12-08). Volta a fazer sentido se o usuário buscar vagas presenciais/híbridas
+  fora do Brasil (relocação) ou se surgir um filtro de região melhor na origem.
+
 ## O que NÃO fazer
 
 - **Nada de robô, coleta de endpoints "guest" ou automação logada no LinkedIn**: fere o §8.2 e o robots.txt, o risco de banimento é real e há precedente judicial.

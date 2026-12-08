@@ -166,9 +166,15 @@ Nota de 0 a 100 de cada vaga para o perfil do usuário, com os motivos:
   - seção "Sobre a vaga" no detalhe, abaixo de Compatibilidade.
 - **Dados reais (85 vagas):** 43 sem selo, 27 com um, 15 com dois ou mais. Mais comuns: "Aceita Brasil" (22), "Direto da empresa" (14), mais de 30 dias (12).
 
+### Decisões de 2026-12-08 (depois da etapa 9)
+
+- **Termos novos:** as buscas de AI Engineer ganharam "ai automation engineer" e "agentic engineer".
+- **Etapa 6 (deduplicação) foi para o backlog:** nenhuma vaga do banco aparecia em mais de uma fonte. Volta quando aparecerem vagas repetidas no Descobrir.
+- **Y Combinator testado e descartado:** 216 empresas confirmadas nos ATS (4.311 vagas), mas só 3 vagas servem para quem busca do Brasil. Detalhes em `docs/research/fontes-de-vagas.md`, seção F.
+
 ### Próxima — a decidir
 
-Resta no Job Finder a **6 (deduplicação entre fontes)**. Fora da ordem: empresas do YC na descoberta, termos novos nas buscas prontas (do vídeo), módulo Estudos (`feat/study`) e o deploy.
+O gargalo é volume de vagas que aceitam o Brasil. Sugestão: estudar a **Jobicy** (termos e filtro por região, com um teste nas buscas do usuário antes de integrar). Outras opções: módulo Estudos (`feat/study`) e o deploy.
 
 ### Depois (ordem a confirmar)
 

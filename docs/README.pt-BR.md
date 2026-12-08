@@ -108,7 +108,7 @@ rumo/
 - [ ] Deduplicação entre fontes
 - [x] Favoritos e acompanhamento de candidaturas
 - [x] Perfil profissional e taxonomia de skills
-- [ ] Job Quality Score
+- [x] Job Quality Score
 - [x] Candidate Match Score
 - [ ] Resume Generator
 - [ ] Interview Simulator

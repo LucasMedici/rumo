@@ -8,6 +8,7 @@ import {
   type Match,
   type MyJobsQuery,
   type MyJobsResponse,
+  type Quality,
   type Seniority,
   salaryStateSchema,
   UNKNOWN,
@@ -19,6 +20,7 @@ import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors.js'
 import { type MatchableJob, type MatchProfile, scoreMatch } from '../scoring/match/match-score.js'
+import { assessQuality, type QualityJob } from '../scoring/quality/job-quality.js'
 import { cleanCompanyDisplayName, normalizeCompanyName } from './domain/company-name.js'
 import { locationScope } from './domain/location-scope.js'
 import type { RetentionCutoffs } from './domain/retention.js'
@@ -100,7 +102,7 @@ export class JobsService {
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
     return {
-      items: page.map((row) => toJobSummary(row.job, match(row.job))),
+      items: page.map((row) => toJobSummary(row.job, match(row.job), this.qualityOf(row.job))),
       nextCursor: hasMore ? (page.at(-1)?.jobId ?? null) : null,
       counts,
     }
@@ -140,8 +142,11 @@ export class JobsService {
           countryCode: true,
           locationText: true,
           skills: true,
+          salaryMin: true,
+          salaryMax: true,
+          postedAt: true,
           company: { select: { name: true, normalizedName: true } },
-          listings: { select: { sourceKey: true } },
+          listings: { select: { sourceKey: true, source: { select: { kind: true } } } },
         },
       }),
     ])
@@ -161,8 +166,14 @@ export class JobsService {
     const matching = filtered.filter((job) => wanted.every((skill) => job.skills.includes(skill)))
     const scores = new Map(matching.map((job) => [job.id, match(job)]))
     if (query.sort === 'match') {
-      // Stable sort: equal scores keep the newest first.
-      matching.sort((a, b) => (scores.get(b.id)?.score ?? -1) - (scores.get(a.id)?.score ?? -1))
+      // Ties: the better posting first (salary, recent, from the company…); then the newest.
+      const quality = new Map(matching.map((job) => [job.id, this.qualityOf(job).points]))
+      const by = (id: string) => [scores.get(id)?.score ?? -1, quality.get(id) ?? 0] as const
+      matching.sort((a, b) => {
+        const [scoreA, qualityA] = by(a.id)
+        const [scoreB, qualityB] = by(b.id)
+        return scoreB - scoreA || qualityB - qualityA
+      })
     }
 
     // Cursor = last id of the previous page (if it left the list meanwhile, start over).
@@ -178,7 +189,7 @@ export class JobsService {
     return {
       items: pageIds.flatMap((id) => {
         const row = byId.get(id)
-        return row ? [toJobSummary(row, scores.get(id) ?? null)] : []
+        return row ? [toJobSummary(row, scores.get(id) ?? null, this.qualityOf(row))] : []
       }),
       nextCursor: window.length > query.limit ? (pageIds.at(-1) ?? null) : null,
       total: matching.length,
@@ -200,7 +211,19 @@ export class JobsService {
       this.findAccessible(userId, jobId),
       this.matcherFor(userId),
     ])
-    return toJobDetail(job, userId, match(job))
+    return toJobDetail(job, userId, match(job), this.qualityOf(job))
+  }
+
+  /** Signals about the posting itself (the same for every user). */
+  private qualityOf(
+    job: Omit<QualityJob, 'sourceKinds'> & {
+      listings: { sourceKey: string; source: { kind: string } }[]
+    },
+  ): Quality {
+    return assessQuality(
+      { ...job, sourceKinds: job.listings.map((listing) => listing.source.kind) },
+      { homeCountry: this.homeCountryOf(job.listings) },
+    )
   }
 
   /** Scores jobs against the user's profile (null for every job while the profile is empty). */

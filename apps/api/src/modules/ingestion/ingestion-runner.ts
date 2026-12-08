@@ -5,6 +5,7 @@ import type { Prisma } from '../../infra/prisma.js'
 import type { JobSourceAdapter, RawPosting } from '../job-sources/core/adapter.js'
 import type { SourceRegistry } from '../job-sources/core/registry.js'
 import { normalizeCompanyName } from '../jobs/domain/company-name.js'
+import { isUsOnlyJob } from '../jobs/domain/hiring-region.js'
 import {
   isTooOldToIngest,
   type RetentionCutoffs,
@@ -214,6 +215,10 @@ export class IngestionRunner {
         const job = sourceJobSchema.parse(adapter.normalize(posting))
         if (blocked.size > 0 && blocked.has(normalizeCompanyName(job.companyName))) {
           stats.filtered++ // a company the user avoids: not stored
+          continue
+        }
+        if (isUsOnlyJob(job, adapter.homeCountry ?? null)) {
+          stats.filtered++ // only for people in the US ("authorized to work in the US"…)
           continue
         }
         const searchIds = targets

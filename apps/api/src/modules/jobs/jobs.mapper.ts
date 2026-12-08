@@ -1,4 +1,4 @@
-import type { JobDetail, JobSummary, Match } from '@rumo/contracts'
+import type { JobDetail, JobSummary, Match, Quality } from '@rumo/contracts'
 import type { Prisma as PrismaTypes } from '../../generated/prisma/client.js'
 
 export const MANUAL_SOURCE = 'manual'
@@ -44,8 +44,11 @@ export function accessibleBy(userId: string) {
   } satisfies PrismaTypes.JobWhereInput
 }
 
-/** `match`: the Match Score for the user (computed by the caller, who has the profile). */
-export function toJobSummary(job: JobRow, match: Match | null = null): JobSummary {
+/**
+ * `match` (the user's Match Score) and `quality` (signals about the posting) are computed by the
+ * caller, who has the profile and the sources' home countries.
+ */
+export function toJobSummary(job: JobRow, match: Match | null, quality: Quality): JobSummary {
   const listEntry = job.users[0]
   return {
     id: job.id,
@@ -84,12 +87,18 @@ export function toJobSummary(job: JobRow, match: Match | null = null): JobSummar
       url: listing.url,
     })),
     match,
+    quality,
   }
 }
 
-export function toJobDetail(job: JobRow, userId: string, match: Match | null = null): JobDetail {
+export function toJobDetail(
+  job: JobRow,
+  userId: string,
+  match: Match | null,
+  quality: Quality,
+): JobDetail {
   return {
-    ...toJobSummary(job, match),
+    ...toJobSummary(job, match, quality),
     description: job.description,
     applyUrl: job.applyUrl,
     postedAt: job.postedAt?.toISOString() ?? null,

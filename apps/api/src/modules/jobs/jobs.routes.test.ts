@@ -43,6 +43,7 @@ const detail: JobDetail = {
   firstSeenAt: '2026-11-25T00:00:00.000Z',
   sources: [{ key: 'manual', name: 'Manual import', url: null }],
   match: null,
+  quality: { version: 1, points: 0, signals: [] },
   editable: true,
 }
 

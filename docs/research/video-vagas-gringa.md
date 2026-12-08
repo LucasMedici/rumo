@@ -43,8 +43,8 @@
 | Nomes dos cargos de FDE e AI Engineer | ✅ Quase todos nas buscas prontas 7 e 9 (`termos-de-vagas.md`) |
 | Descobrir empresas | 🟡 Só o "Who is hiring" do HN. O Google proíbe consultas automáticas |
 | Lista própria de empresas-alvo | 🟡 "Colar link da empresa" no backlog |
-| Remoto que aceita o Brasil | 🟡 Só o campo de localização (`location-scope.ts`); a descrição não é lida |
-| Salário, data e origem ATS como sinais de qualidade | ❌ É o Quality Score (etapa 9) |
+| Remoto que aceita o Brasil | ✅ Etapa 9 (2026-12-08): a descrição é lida (`hiring-region.ts`); selo "Aceita LATAM/Brasil", "Contrata via Deel"; vaga só para os EUA não é gravada |
+| Salário, data e origem ATS como sinais de qualidade | ✅ Selos do Quality Score (etapa 9, 2026-12-08) |
 | Agente que busca todo dia e avisa | ❌ Backlog (busca automática), por decisão do usuário |
 | Currículos por linha de cargo | ❌ Módulo 2 (Resume Generator) |
 | Busca pronta de Design Engineer | ❌ Não existe |

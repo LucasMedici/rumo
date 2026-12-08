@@ -23,6 +23,7 @@ import {
 } from '../format'
 import { AppliedPrompt, useAppliedPrompt } from './applied-prompt'
 import { MatchBreakdown } from './match-breakdown'
+import { QualitySection } from './quality-section'
 import { RemoveJobButton } from './remove-job-button'
 import { SkillChips } from './skill-chips'
 import { TrackingPanel } from './tracking-panel'
@@ -138,6 +139,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
       ) : null}
 
       <MatchBreakdown jobId={job.id} match={job.match} />
+
+      <QualitySection jobId={job.id} quality={job.quality} />
 
       <JobSkills jobId={job.id} skills={job.skills} />
 

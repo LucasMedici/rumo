@@ -144,14 +144,35 @@ Nota de 0 a 100 de cada vaga para o perfil do usuário, com os motivos:
 - Descobrir busca o perfil e as vagas em paralelo (empresas a evitar filtradas em código): 1,2–3,4 s → ~0,5–0,75 s.
 - **Bug corrigido:** as colunas que rolam no Descobrir precisam de `relative`; sem isso, textos `sr-only` escapavam e esticavam a página.
 
-### Próxima — etapa 9 (Quality Score)
+### ✅ Etapa 9 — Quality Score como selos (concluída em 2026-12-08)
 
-Decisão do usuário em 2026-12-06: depois da 10 vem a **9 (Quality Score)**, nota da vaga em si (independente do Match Score), com os sinais do vídeo em `docs/research/video-vagas-gringa.md` (aceita o Brasil, salário publicado, data recente, origem no ATS). A **6 (deduplicação entre fontes)** continua aberta.
+**Decisão do usuário:** a qualidade **não** vira uma segunda nota no card (seriam dois números, confuso). Ela aparece como **selos**: o card continua com um número só, o da compatibilidade. Continua independente do Match Score, que diz se a vaga combina com você; a qualidade diz se o anúncio vale o seu tempo e é igual para todo mundo.
+
+- **Regras puras** em `apps/api/src/modules/scoring/quality/job-quality.ts` (`QUALITY_SCORE_VERSION` 1), com testes. Sinais:
+  - ✓ salário publicado;
+  - ✓ direto do site da empresa (fonte `kind 'ats'`);
+  - ✓ publicada há até 7 dias;
+  - ✓ contrata de fora (a descrição cita Brasil, LATAM, worldwide, Deel, Remote.com, Oyster ou contractor);
+  - ⚠ publicada há mais de 30 dias;
+  - ⚠ sem data de publicação;
+  - ⚠ só para os EUA;
+  - "não publica salário" como informação.
+  - `points` (bons − avisos) só desempata o "Mais compatíveis".
+- **Detecção no texto** em `jobs/domain/hiring-region.ts` (`hiresAbroad`, `usOnlyRequirement`, `isUsOnlyJob`), com frases reais testadas. "Government contractor" não conta como contratar de fora. "No visa sponsorship" ficou de fora por ser ambíguo.
+- **A busca não grava** vagas fora do Brasil que exigem os EUA e não citam contratação de fora (contam como `filtered`).
+- **Calculada na leitura**, como o Match Score, sem migration. Nas listas, a descrição não é carregada para todas as candidatas, então o desempate usa só os sinais sem texto.
+- **Web:**
+  - até 3 selos no card (avisos primeiro, em `warning`; o salário não vira selo porque o card já mostra o valor);
+  - seção "Sobre a vaga" no detalhe, abaixo de Compatibilidade.
+- **Dados reais (85 vagas):** 43 sem selo, 27 com um, 15 com dois ou mais. Mais comuns: "Aceita Brasil" (22), "Direto da empresa" (14), mais de 30 dias (12).
+
+### Próxima — a decidir
+
+Resta no Job Finder a **6 (deduplicação entre fontes)**. Fora da ordem: empresas do YC na descoberta, termos novos nas buscas prontas (do vídeo), módulo Estudos (`feat/study`) e o deploy.
 
 ### Depois (ordem a confirmar)
 
 - **6 — Deduplicação entre fontes:** a mesma vaga em fontes diferentes (ex.: Himalayas e o site da empresa) vira uma vaga com vários `job_listings`. A regra é conservadora: na dúvida, não fundir, e toda fusão fica rastreável. As funções puras ficam em `jobs/domain/`, com testes.
-- **9 — Job Quality Score:** nota da vaga, independente do Match Score, com o detalhamento dos motivos.
 - **Fora do Job Finder** (não implementar sem pedido explícito): Resume Generator e Interview Simulator.
 
 **Pendências menores:** ver `docs/backlog.md`. Entre elas:

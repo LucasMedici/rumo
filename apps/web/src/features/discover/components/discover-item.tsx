@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDismissJob, useRemoveJob, useRestoreJob, useSaveJob } from '@/features/jobs/api'
 import { MatchBadge } from '@/features/jobs/components/match-badge'
+import { QualityBadges } from '@/features/jobs/components/quality-badges'
 import { SkillChips } from '@/features/jobs/components/skill-chips'
 import {
   formatLocation,
@@ -102,6 +103,7 @@ export function DiscoverItem({ job, selected, newSince, href, onDismissed }: Pro
           </span>
         ) : null}
       </div>
+      <QualityBadges quality={job.quality} className="mt-2" />
       <SkillChips skills={job.skills} levels={levels} max={4} className="mt-2.5" />
       <div className="mt-2 flex items-center gap-2 text-muted-foreground text-xs">
         {sources.map((source) => (

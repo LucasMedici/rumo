@@ -8,6 +8,7 @@ import {
   workModeSchema,
 } from './job-enums.ts'
 import { matchSchema } from './match.ts'
+import { qualitySchema } from './quality.ts'
 
 // Enumerations live in a leaf module (match.ts needs them and jobs.ts needs match.ts).
 export * from './job-enums.ts'
@@ -147,6 +148,8 @@ export const jobSummarySchema = z.object({
   sources: z.array(z.object({ key: z.string(), name: z.string(), url: z.string().nullable() })),
   /** How well it fits the user's profile, with the reasons; null while the profile is empty. */
   match: matchSchema.nullable(),
+  /** Signals about the posting itself (salary, recency, hires from abroad…), the same for everyone. */
+  quality: qualitySchema,
 })
 export type JobSummary = z.infer<typeof jobSummarySchema>
 

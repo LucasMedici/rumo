@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { formatLocation, formatSalary, jobDateLabel, SENIORITY_LABELS } from '../format'
 import { APPLICATION_STATUS_BADGE, APPLICATION_STATUS_LABELS } from '../tracking'
 import { MatchBadge } from './match-badge'
+import { QualityBadges } from './quality-badges'
 import { SkillChips } from './skill-chips'
 
 export function JobCard({ job }: { job: JobSummary }) {
@@ -50,6 +51,7 @@ export function JobCard({ job }: { job: JobSummary }) {
         </div>
       </div>
 
+      <QualityBadges quality={job.quality} className="mt-3" />
       <SkillChips skills={job.skills} levels={levels} max={5} className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-sm">
         {location ? (

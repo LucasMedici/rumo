@@ -174,13 +174,11 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   **Nunca** coletar `ycombinator.com` nem o Work at a Startup (os termos proíbem). A lista vem do índice do site do YC
   por um terceiro: aceitável para uso pessoal, reavaliar antes de virar SaaS. Cabe como uma sub-etapa curta (estilo 4.5)
   quando o usuário decidir.
-- [ ] **Ler a descrição para saber se a vaga aceita o Brasil** (2026-12-06, do vídeo em
-  `docs/research/video-vagas-gringa.md`). Hoje `location-scope.ts` olha só o campo de localização, então uma vaga
-  "Remote" com "must be authorized to work in the US" no texto passa. Função pura em `jobs/domain/`, testada com
-  descrições reais: **bloqueia** "authorized to work in the US", "US citizens only", "security clearance", "US time
-  zones only", "no visa sponsorship" (em vaga fora do Brasil); **reforça** "LATAM", "South America", "contractor",
-  "Deel", "Remote.com". Decidir na hora se tira a vaga do Descobrir ou vira critério do Quality Score (**etapa 9**, a$
-  próxima), junto dos outros sinais do vídeo: salário publicado, data recente e origem no ATS.
+- [ ] **Quality Score: próximos sinais** (etapa 9, 2026-12-08). A v1 mostra selos (salário, direto da empresa, recente,
+  contrata de fora, parada há mais de 30 dias, só EUA). Ideias, se fizer falta: filtro "Esconder vagas com aviso" no
+  Descobrir; "per hour"/"$X/hr" como sinal de gig; descrição muito curta; "no visa sponsorship" (ficou de fora por ser
+  ambíguo: aparece em vagas remotas que contratam na LATAM). Vagas "só EUA" gravadas antes da etapa 9 continuam no
+  banco com o selo de aviso (nenhuma na data); a busca não grava novas.
 - [ ] **Termos novos nas buscas prontas** (2026-12-06, do vídeo): "agentic ai engineer" e "ai automation engineer" na
   busca de AI Engineer (busca 9 em `docs/research/termos-de-vagas.md`), e avaliar uma busca de **Design Engineer**
   (Design Engineer, Product Engineer, UI Engineer). "Solutions Engineer" continua de fora de propósito (costuma ser

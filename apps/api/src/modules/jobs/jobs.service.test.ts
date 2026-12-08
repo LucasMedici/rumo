@@ -343,7 +343,10 @@ describe('discoverForUser', () => {
     countryCode: null,
     locationText: null,
     company: { name: 'Acme', normalizedName: 'acme' },
-    listings: [{ sourceKey: 'himalayas' }],
+    listings: [{ sourceKey: 'himalayas', source: { kind: 'aggregator' } }],
+    salaryMin: null,
+    salaryMax: null,
+    postedAt: null,
     skills: [] as string[],
     ...overrides,
   })
@@ -483,6 +486,30 @@ describe('discoverForUser', () => {
       [ids[0], 0],
     ])
     expect(result.items[0]?.match?.criteria[0]).toMatchObject({ criterion: 'skills' })
+  })
+
+  it('breaks ties with the quality of the posting (salary, from the company…)', async () => {
+    mockCandidates([
+      candidate(ids[0] as string, { skills: ['java'] }),
+      candidate(ids[1] as string, {
+        skills: ['java'],
+        salaryMin: 100_000,
+        listings: [{ sourceKey: 'company-boards', source: { kind: 'ats' } }],
+      }),
+    ])
+    const scoring = new JobsService(db as unknown as Prisma, {
+      matchProfileOf: async () => ({
+        skills: new Map([['java', 'experienced']]),
+        targetSeniorities: [],
+        locations: [],
+        workModes: [],
+        targetRoles: [],
+      }),
+    })
+
+    const result = await scoring.discoverForUser(USER_ID, query({ sort: 'match' }))
+
+    expect(result.items.map((job) => job.id)).toEqual([ids[1], ids[0]])
   })
 
   it('has no score while the profile is empty', async () => {

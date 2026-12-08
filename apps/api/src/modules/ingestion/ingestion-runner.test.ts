@@ -23,13 +23,14 @@ type Payload = {
   postedAt?: string
   applyUrl?: string
   countryCode?: string
+  description?: string
 }
 
 function normalized(payload: Payload): NormalizedPosting {
   return {
     title: payload.title ?? 'Untitled',
     companyName: 'Acme',
-    description: 'Build APIs.',
+    description: payload.description ?? 'Build APIs.',
     sourceUrl: 'https://example.com/jobs/1',
     applyUrl: payload.applyUrl ?? 'https://example.com/jobs/1',
     locationText: null,
@@ -215,6 +216,20 @@ describe('IngestionRunner.executeRun', () => {
 
     expect(stats).toMatchObject({ fetched: 1, filtered: 1, created: 0 })
     expect(jobs.upsertFromSource).not.toHaveBeenCalled()
+  })
+
+  it('does not store postings only for people in the US, unless they hire from abroad', async () => {
+    const usOnly = 'Must be authorized to work in the US.'
+    const adapter = fakeAdapter([
+      posting('1', { title: 'Backend Engineer', description: usOnly }),
+      posting('2', { title: 'Backend Engineer', description: `${usOnly} We also hire in LATAM.` }),
+    ])
+    const { runner, jobs } = setup([adapter])
+
+    const stats = await runner.executeRun(RUN_ID, 'fake', [search('any')])
+
+    expect(stats).toMatchObject({ fetched: 2, filtered: 1, created: 1 })
+    expect(jobs.upsertFromSource).toHaveBeenCalledTimes(1)
   })
 
   it('passes the union of terms and the options of every search to the source', async () => {

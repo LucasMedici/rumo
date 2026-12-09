@@ -12,6 +12,7 @@ import { SearchRunsService } from './modules/ingestion/search-runs.service.js'
 import { createCompanyBoardsAdapter } from './modules/job-sources/adapters/company-boards/company-boards.adapter.js'
 import { createGithubIssuesAdapter } from './modules/job-sources/adapters/github-issues/github-issues.adapter.js'
 import { createHimalayasAdapter } from './modules/job-sources/adapters/himalayas/himalayas.adapter.js'
+import { createJobicyAdapter } from './modules/job-sources/adapters/jobicy/jobicy.adapter.js'
 import { remotiveAdapter } from './modules/job-sources/adapters/remotive/remotive.adapter.js'
 import { createSourceRegistry } from './modules/job-sources/core/registry.js'
 import { JobsService } from './modules/jobs/jobs.service.js'
@@ -45,6 +46,7 @@ export function createContainer(env: Env): Container {
     createHimalayasAdapter({ apiKey: env.HIMALAYAS_API_KEY }),
     createCompanyBoardsAdapter({ directory: new CompanyBoardDirectory(prisma) }),
     remotiveAdapter,
+    createJobicyAdapter(),
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
   const profileService = new ProfileService(prisma)

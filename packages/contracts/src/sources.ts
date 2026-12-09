@@ -4,7 +4,13 @@ import { searchLocations, seniorities, workModes } from './job-enums.ts'
 
 // ─── Sources ─────────────────────────────────────────────────────────────────────────────
 
-export const sourceKeys = ['himalayas', 'company-boards', 'remotive', 'github-issues'] as const
+export const sourceKeys = [
+  'himalayas',
+  'company-boards',
+  'remotive',
+  'jobicy',
+  'github-issues',
+] as const
 export const sourceKeySchema = z.enum(sourceKeys)
 export type SourceKey = z.infer<typeof sourceKeySchema>
 
@@ -39,6 +45,10 @@ export type CompanyBoardsOptions = z.infer<typeof companyBoardsOptionsSchema>
 export const himalayasOptionsSchema = z.object({})
 export type HimalayasOptions = z.infer<typeof himalayasOptionsSchema>
 
+/** Jobicy: no options (always asks for the week's jobs open to Latin America). */
+export const jobicyOptionsSchema = z.object({})
+export type JobicyOptions = z.infer<typeof jobicyOptionsSchema>
+
 export const githubIssuesOptionsSchema = z.object({
   repos: z
     .array(z.enum(githubJobRepos))
@@ -56,6 +66,7 @@ export const searchSourceSchema = z.discriminatedUnion('key', [
     options: companyBoardsOptionsSchema.default({ mode: 'all', boards: [] }),
   }),
   z.object({ key: z.literal('remotive'), options: remotiveOptionsSchema.default({}) }),
+  z.object({ key: z.literal('jobicy'), options: jobicyOptionsSchema.default({}) }),
   z.object({
     key: z.literal('github-issues'),
     options: githubIssuesOptionsSchema.default({ repos: [...githubJobRepos] }),

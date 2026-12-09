@@ -138,7 +138,7 @@ export function jobDateLabel(job: Pick<JobSummary, 'addedAt' | 'foundAt'>, now =
 export function viewAtSourceLabel(source: { key: string; name: string }): string {
   if (source.key === 'github-issues') return 'ver no GitHub'
   if (source.key === 'company-boards') return 'ver no site da empresa'
-  if (source.key === 'remotive' || source.key === 'himalayas') return `ver na ${source.name}`
+  if (['remotive', 'himalayas', 'jobicy'].includes(source.key)) return `ver na ${source.name}`
   return `ver em ${source.name}`
 }
 

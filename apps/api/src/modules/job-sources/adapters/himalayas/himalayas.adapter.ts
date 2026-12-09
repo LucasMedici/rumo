@@ -2,7 +2,7 @@ import { type HimalayasOptions, himalayasOptionsSchema } from '@rumo/contracts'
 import { z } from 'zod'
 import { cleanCompanyDisplayName } from '../../../jobs/domain/company-name.js'
 import { htmlToPlainText } from '../../../jobs/domain/html-to-text.js'
-import { countryFromLocation } from '../../../jobs/domain/location.js'
+import { countryFromLocation, describeCountries } from '../../../jobs/domain/location.js'
 import { inferSeniority } from '../../../jobs/domain/seniority.js'
 import type { JobSourceAdapter, NormalizedPosting, RawPosting } from '../../core/adapter.js'
 
@@ -172,15 +172,6 @@ function containsSequence(words: string[], part: string[]): boolean {
     if (part.every((word, offset) => words[start + offset] === word)) return true
   }
   return false
-}
-
-/** "Worldwide", "Brazil", "Argentina, Brazil" or "56 países, incluindo Brasil". */
-function describeCountries(countries: string[]): string {
-  if (countries.length === 0) return 'Worldwide'
-  if (countries.length <= 4) return countries.join(', ')
-  return countries.includes('Brazil')
-    ? `${countries.length} países, incluindo Brasil`
-    : `${countries.length} países`
 }
 
 /** Several levels ("Mid-level, Senior") are ambiguous: unknown (the search filters keep it). */

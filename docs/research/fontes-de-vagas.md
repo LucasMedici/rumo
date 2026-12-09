@@ -28,7 +28,7 @@
 | Personio | `{empresa}.jobs.personio.de/xml` | nenhuma [V] | por empresa | Feed XML oficial [S] | Baixo | Baixo |
 | Teamtailor | `{site}/jobs.rss` | nenhuma [V] | por empresa | Não conferido | Baixo | Baixo–médio |
 | **Himalayas** | `himalayas.app/jobs/api` (cursor) e `/jobs/api/search` | nenhuma; 60 req/min, 10.000/dia com chave [V] | 118.077 [V] | "Show a visible link to the job on Himalayas"; candidatura pelo `applicationLink` **sem alterar**; "Do not pass them on to other job boards, aggregators, Google Jobs or LinkedIn Jobs" [V] | Baixo | Baixo (seguindo as regras) |
-| Jobicy | `jobicy.com/api/v2/remote-jobs` | nenhuma | 100 por página [V] | "Our free Jobs API can be used in commercial projects"; crédito com link; "no more than once per hour" [V] | Baixo | Baixo |
+| **Jobicy** ✅ (2026-12-08) | `jobicy.com/api/jobs` (cursor; o `/api/v2/remote-jobs` é legado) | nenhuma; 30 req/s por IP [V] | só os **últimos 7 dias**; `geo=latam` ≈ 236 vagas, já inclui as só do Brasil e as "Anywhere" [V] | "Fair use": uso em produtos próprios sem pedir; creditar a Jobicy com link; candidatura pelo `url` do feed (a API pública devolve a página da Jobicy; link direto para o ATS só com chave paga, US$ 0,01 por vaga); uma passada por hora no máximo; pode guardar, marcando vagas fechadas [V] | Baixo | Baixo |
 | RemoteOK | `remoteok.com/api` | nenhuma | 100 mais recentes [V] | "Please link back (with follow…)… If you do not we'll have to suspend API access" [V] | Baixo | Baixo |
 | We Work Remotely | RSS por categoria | nenhuma | 25–100 [V] | Termos da API proíbem "scraping, copying, saving, or storing" (página deu 403) [S] | Baixo | Médio — **não armazenar** até esclarecer |
 | Arbeitnow | `arbeitnow.com/api/job-board-api` | nenhuma | 300/página, foco Alemanha [V] | "For commercial use, please get in touch and propose a monthly fee" [V] | Baixo | Exige acordo |
@@ -185,6 +185,15 @@ simultâneas por site: **3.737 requisições em 2,5 min**.
 - **Conclusão:** para quem mora no Brasil, o YC rende quase nada pelo custo (milhares de requisições por semana).
   **Não integrado** (decisão em 2026-12-08). Volta a fazer sentido se o usuário buscar vagas presenciais/híbridas
   fora do Brasil (relocação) ou se surgir um filtro de região melhor na origem.
+
+## G. Jobicy (integrada em 2026-12-08) [V]
+
+Teste com as buscas do usuário antes de integrar: das 236 vagas da semana abertas à América Latina (Software
+Engineering 55, Data 40, Sales 22…; níveis: Senior 100, Any 81, Director 46, Midweight 7), **3 serviam** (FDE no
+Supabase, AI Automation Engineer na Airtm, Full Stack AI Engineer na Enumerate); 7 se as buscas aceitassem
+sênior. Nenhuma já estava no banco. Pouco volume, mas barato (2–3 requisições por busca) e certeiro. Adapter em
+`job-sources/adapters/jobicy/`: uma consulta `geo=latam` por busca, o filtro central separa (vagas só México/
+Argentina caem no filtro de local).
 
 ## O que NÃO fazer
 

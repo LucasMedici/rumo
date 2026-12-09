@@ -172,9 +172,13 @@ Nota de 0 a 100 de cada vaga para o perfil do usuário, com os motivos:
 - **Etapa 6 (deduplicação) foi para o backlog:** nenhuma vaga do banco aparecia em mais de uma fonte. Volta quando aparecerem vagas repetidas no Descobrir.
 - **Y Combinator testado e descartado:** 216 empresas confirmadas nos ATS (4.311 vagas), mas só 3 vagas servem para quem busca do Brasil. Detalhes em `docs/research/fontes-de-vagas.md`, seção F.
 
+### ✅ Jobicy (2026-12-08)
+
+Nova fonte: vagas remotas da última semana abertas à América Latina (`geo=latam`, já inclui Brasil e "Anywhere"). Termos: crédito com link, candidatura pela página da Jobicy, no máximo uma passada por hora. No teste, 3 das 236 vagas da semana serviam às buscas (pouco, mas barato e certeiro). Migration `add_jobicy_source` (só o seed); a fonte foi adicionada às 8 buscas ativas do usuário (menos a "Empresas BR").
+
 ### Próxima — a decidir
 
-O gargalo é volume de vagas que aceitam o Brasil. Sugestão: estudar a **Jobicy** (termos e filtro por região, com um teste nas buscas do usuário antes de integrar). Outras opções: módulo Estudos (`feat/study`) e o deploy.
+O Job Finder está completo. O usuário está fazendo o Gerador de Currículos e depois o Simulador de Entrevistas com outros agentes; o **deploy** fica para depois. Outras fontes (RemoteOK, Working Nomads) só se faltar vaga no uso diário.
 
 ### Depois (ordem a confirmar)
 

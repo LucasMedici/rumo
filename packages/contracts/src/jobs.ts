@@ -16,7 +16,8 @@ export * from './job-enums.ts'
 // ─── Input: manual import / edit ─────────────────────────────────────────────────────────
 
 /** Only http(s) links: blocks `javascript:` and similar URLs that would become XSS in a link. */
-const httpUrl = z.url({ protocol: /^https?$/, hostname: z.regexes.domain })
+export const httpUrlSchema = z.url({ protocol: /^https?$/, hostname: z.regexes.domain })
+const httpUrl = httpUrlSchema
 
 const salaryAmount = z.number().int().nonnegative().max(100_000_000)
 

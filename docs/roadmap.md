@@ -179,6 +179,20 @@ Resta no Job Finder a **6 (deduplicação entre fontes)**. Fora da ordem: empres
 - a chave opcional da Himalayas;
 - o checklist de produção (domínio, SMTP, deploy).
 
+## 📄 Currículos (Resume Generator, branch `feat/resume`)
+
+Pedido do usuário em 2026-12-08, em paralelo ao Job Finder (worktree `../rumo-resume`). Regra central: o currículo **nunca inventa**, só seleciona e reescreve o que está no Perfil. Decisões:
+
+- **Idioma:** o currículo sai no idioma da vaga (vaga em inglês → currículo em inglês), a partir de uma base única.
+- **IA com a chave do próprio usuário:** Configurações → Conexões → Chaves de API. O Rumo identifica a plataforma pela chave, lista os modelos que ela alcança e recomenda um. A chave fica criptografada no banco e nunca volta ao navegador. Para testar há só chave da **OpenAI**: ela é a primeira integração.
+- **Ordem:** ✅ Perfil estilo LinkedIn → Configurações/IA → importar o perfil do LinkedIn (PDF) → gerar currículo por vaga (com checagem de invenções no código) → PDF.
+
+### ✅ Perfil estilo LinkedIn (2026-12-09)
+
+- O Perfil virou a base de carreira: cabeçalho (nome, título, onde mora, contatos), sobre, experiências (período, conquistas uma por linha, tecnologias usadas), competências por categoria, formação, certificados, projetos, idiomas com nível e "O que você procura".
+- Cada seção salva sozinha (`PATCH /profile`, só os campos enviados mudam). As listas ficam em colunas JSON em `user_profiles` (migration `20261208010000_profile_career`), validadas pelos contratos; item que deixa de passar é ignorado na leitura, sem quebrar o perfil.
+- Telefone com `+55` fixo e máscara, salvo como `+55 11 93472-3219`. Local por autocomplete (municípios do IBGE + países em pt-BR, `apps/web/public/data/locations.json`, gerado por `apps/web/scripts/gen-locations.mjs`).
+
 ## Regras essenciais (resumo do CLAUDE.md)
 
 **Stack:**

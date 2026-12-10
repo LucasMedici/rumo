@@ -11,6 +11,16 @@ const verifier: TokenVerifier = {
   verify: async () => ({ userId: USER_ID, email: 'me@example.com', name: null, avatarUrl: null }),
 }
 const profile: Profile = {
+  fullName: 'Fulano de Tal',
+  headline: 'Backend · Node.js',
+  location: 'São Paulo, Brasil',
+  contact: { email: null, phone: null, linkedinUrl: null, githubUrl: null, websiteUrl: null },
+  about: null,
+  experiences: [],
+  education: [],
+  certifications: [],
+  projects: [],
+  languages: [],
   skills: [{ skill: 'nodejs', level: 'experienced' }],
   targetSeniorities: ['mid'],
   locations: ['brazil'],
@@ -44,11 +54,11 @@ describe('profile routes', () => {
     expect(response.json()).toEqual(profile)
   })
 
-  it('PUT /profile saves the whole profile', async () => {
+  it('PATCH /profile saves the fields sent', async () => {
     const { app, profileService, usersService } = setup()
 
     const response = await app.inject({
-      method: 'PUT',
+      method: 'PATCH',
       url: '/profile',
       headers: AUTH,
       payload: input,
@@ -69,13 +79,41 @@ describe('profile routes', () => {
       ],
     ]) {
       const response = await app.inject({
-        method: 'PUT',
+        method: 'PATCH',
         url: '/profile',
         headers: AUTH,
         payload: { ...input, skills },
       })
       expect(response.statusCode).toBe(400)
     }
+    expect(profileService.update).not.toHaveBeenCalled()
+  })
+
+  it('PATCH /profile with one section passes only that section', async () => {
+    const { app, profileService } = setup()
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/profile',
+      headers: AUTH,
+      payload: { about: 'Desenvolvedor backend há 6 anos.' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(profileService.update).toHaveBeenCalledWith(USER_ID, {
+      about: 'Desenvolvedor backend há 6 anos.',
+    })
+  })
+
+  it('rejects an empty update (400)', async () => {
+    const { app, profileService } = setup()
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/profile',
+      headers: AUTH,
+      payload: {},
+    })
+    expect(response.statusCode).toBe(400)
     expect(profileService.update).not.toHaveBeenCalled()
   })
 })

@@ -46,7 +46,8 @@ function redirectWithCookies(url: URL, from: NextResponse) {
 
 export const config = {
   matcher: [
-    // Everything except static files, images and metadata files.
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    // Everything except static files, images, metadata files and public data (/data: the list of
+    // places used by the profile).
+    '/((?!_next/static|_next/image|data/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 }

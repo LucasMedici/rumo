@@ -31,11 +31,38 @@ describe('ProfileService.blockedCompanies', () => {
   })
 })
 
+const EMPTY_CAREER = {
+  fullName: null,
+  headline: null,
+  location: null,
+  contact: { email: null, phone: null, linkedinUrl: null, githubUrl: null, websiteUrl: null },
+  about: null,
+  experiences: [],
+  education: [],
+  certifications: [],
+  projects: [],
+  languages: [],
+}
+
+const experience = {
+  id: '0f8b6c1e-2a4d-4b8e-9c3f-5d6e7f8a9b0c',
+  title: 'Engenheiro de Software',
+  company: 'Acme',
+  location: null,
+  workMode: 'remote',
+  startDate: '2022-01',
+  endDate: null,
+  description: null,
+  highlights: ['Reduzi o tempo de resposta da API em 40%'],
+  skills: ['nodejs'],
+}
+
 describe('ProfileService', () => {
   it('returns an empty profile when the user has not filled it in', async () => {
     const { service } = setup()
 
     expect(await service.get(USER_ID)).toEqual({
+      ...EMPTY_CAREER,
       skills: [],
       targetSeniorities: [],
       locations: [],
@@ -49,6 +76,8 @@ describe('ProfileService', () => {
   it('returns the technologies, ignoring ones no longer in the catalog', async () => {
     const { service } = setup({
       profile: {
+        ...EMPTY_CAREER,
+        contact: {},
         targetSeniorities: ['mid'],
         locations: ['brazil'],
         workModes: ['remote'],
@@ -64,6 +93,7 @@ describe('ProfileService', () => {
     })
 
     expect(await service.get(USER_ID)).toEqual({
+      ...EMPTY_CAREER,
       skills: [
         { skill: 'nodejs', level: 'experienced' },
         { skill: 'rust', level: 'want_to_learn' },
@@ -77,7 +107,26 @@ describe('ProfileService', () => {
     })
   })
 
-  it('saves the whole profile, replacing the technologies', async () => {
+  it('returns the career lists, skipping items that no longer pass the contract', async () => {
+    const { service } = setup({
+      profile: {
+        ...EMPTY_CAREER,
+        headline: 'Backend · Node.js',
+        contact: { linkedinUrl: 'https://www.linkedin.com/in/fulano' },
+        experiences: [experience, { ...experience, id: 'not-a-uuid' }],
+        updatedAt: NOW,
+      },
+    })
+
+    const profile = await service.get(USER_ID)
+
+    expect(profile.headline).toBe('Backend · Node.js')
+    expect(profile.contact.linkedinUrl).toBe('https://www.linkedin.com/in/fulano')
+    expect(profile.contact.email).toBeNull()
+    expect(profile.experiences).toEqual([experience])
+  })
+
+  it('saves the technologies and preferences, replacing the technologies', async () => {
     const { service, db } = setup()
 
     await service.update(USER_ID, {
@@ -96,5 +145,18 @@ describe('ProfileService', () => {
     expect(db.userSkill.createMany).toHaveBeenCalledWith({
       data: [{ userId: USER_ID, skill: 'nodejs', level: 'experienced' }],
     })
+  })
+
+  it('saves only the section sent, keeping the technologies', async () => {
+    const { service, db } = setup()
+
+    await service.update(USER_ID, { experiences: [experience] } as never)
+
+    expect(db.userProfile.upsert).toHaveBeenCalledWith({
+      where: { userId: USER_ID },
+      create: { userId: USER_ID, experiences: [experience] },
+      update: { experiences: [experience], updatedAt: expect.any(Date) },
+    })
+    expect(db.userSkill.deleteMany).not.toHaveBeenCalled()
   })
 })

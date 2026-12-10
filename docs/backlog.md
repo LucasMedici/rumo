@@ -118,6 +118,11 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   vários usuários (ninguém vai clicar por eles) ou se o dono quiser alertas de vagas novas. Quando voltar:
   worker separado (`worker.ts`), pg-boss no schema `pgboss` sem acesso de `anon`/`authenticated`.
 
+- [ ] **IA para quem não tem chave própria** (2026-12-08). Os currículos usam a chave de IA do próprio usuário
+  (Configurações → Conexões). Para abrir o Rumo a outras pessoas, oferecer uma chave da plataforma com
+  limite de uso (e cobrança), e rever a privacidade: o perfil é dado pessoal (LGPD) e vai para o provedor
+  de IA escolhido.
+
 ## 🎨 Produto e interface
 
 - [x] **Etapa de design — arquitetura e cores (2026-11-25).** Menu lateral de hub; tema claro (verde
@@ -132,6 +137,10 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   anterior e o alternador (`lib/theme.ts` + `lib/theme-script.ts`, script inline no `<head>` contra
   flash) estão no histórico do git antes do commit que removeu o tema claro. Ao voltar: tokens
   claros em `:root`, escuros em `.dark`, e tirar a classe `dark` fixa do `<html>`.
+- [ ] **Perfil: telefone de outros países** (2026-12-09). Hoje o campo tem `+55` fixo e máscara brasileira.
+  Quando houver usuário fora do Brasil: escolher o código do país (DDI) e usar uma máscara por país.
+- [ ] **Perfil: cidades fora do Brasil** (2026-12-09). O autocomplete de local oferece os municípios do
+  IBGE e os países; quem mora fora escolhe só o país. Uma lista mundial de cidades (GeoNames) resolveria.
 - [ ] **i18n da interface** (pt-BR / en).
 - [ ] **Landing page** de verdade na home (`/`).
 

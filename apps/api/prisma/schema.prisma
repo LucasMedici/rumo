@@ -42,9 +42,23 @@ model User {
 
 // ─── Profile ─────────────────────────────────────────────────────────────────────────────
 
-/// What the user is looking for (the base of the Match Score). One row per user.
+/// The user's career data (LinkedIn-like, the base of the resumes) and what they are looking for
+/// (the base of the Match Score). One row per user. The career lists are JSON validated by the
+/// contracts (`@rumo/contracts` profile.ts): each one is edited and saved whole, never queried.
 model UserProfile {
   userId            String      @id @map("user_id") @db.Uuid
+  fullName          String?     @map("full_name")
+  headline          String?
+  /// Where the user lives ("São Paulo, Brasil"); not the same as `locations` (where they want to work)
+  location          String?
+  about             String?
+  /// { email, phone, linkedinUrl, githubUrl, websiteUrl }
+  contact           Json        @default("{}")
+  experiences       Json        @default("[]")
+  education         Json        @default("[]")
+  certifications    Json        @default("[]")
+  projects          Json        @default("[]")
+  languages         Json        @default("[]")
   targetSeniorities Seniority[] @map("target_seniorities")
   /// "brazil" and/or "remote_international" (contracts' searchLocations)
   locations         String[]

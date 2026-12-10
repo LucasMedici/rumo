@@ -21,7 +21,8 @@ export const profileRoutes =
       profileService.get(getAuth(request).userId),
     )
 
-    app.put(
+    // PATCH: each section of the screen sends only its own fields.
+    app.patch(
       '/profile',
       { schema: { body: updateProfileSchema, response: { 200: profileSchema } } },
       async (request) => {

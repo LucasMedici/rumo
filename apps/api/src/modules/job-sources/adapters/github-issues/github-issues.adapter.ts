@@ -58,7 +58,7 @@ export function createGithubIssuesAdapter({
     key: 'github-issues',
     optionsSchema: githubIssuesOptionsSchema,
     // v3: more seniority variants (PL, SSR, Associate…)
-    normalizationVersion: 3,
+    normalizationVersion: 4,
     minIntervalMs: 60 * 60 * 1000,
     homeCountry: 'BR', // Brazilian community boards: no country stated = Brazil
 

@@ -73,7 +73,7 @@ export function createJobicyAdapter({
   return {
     key: 'jobicy',
     optionsSchema: jobicyOptionsSchema,
-    normalizationVersion: 1,
+    normalizationVersion: 2,
     minIntervalMs: 60 * 60 * 1000, // the terms ask for one pass per hour at most
 
     async *fetch(query, { http, report }) {

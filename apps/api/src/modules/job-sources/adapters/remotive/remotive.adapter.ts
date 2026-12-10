@@ -41,7 +41,7 @@ export const remotiveAdapter: JobSourceAdapter<RemotiveOptions> = {
   key: 'remotive',
   optionsSchema: remotiveOptionsSchema,
   // v3: more seniority variants (PL, SSR, Associate…)
-  normalizationVersion: 3,
+  normalizationVersion: 4,
   minIntervalMs: 6 * 60 * 60 * 1000,
 
   async *fetch(_query, { http, report }) {

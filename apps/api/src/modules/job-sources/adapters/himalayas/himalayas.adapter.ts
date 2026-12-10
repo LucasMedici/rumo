@@ -77,7 +77,7 @@ export function createHimalayasAdapter({
   return {
     key: 'himalayas',
     optionsSchema: himalayasOptionsSchema,
-    normalizationVersion: 1,
+    normalizationVersion: 2,
     minIntervalMs: 60 * 60 * 1000, // responses are cached for an hour or more
 
     async *fetch(query, { http, report }) {

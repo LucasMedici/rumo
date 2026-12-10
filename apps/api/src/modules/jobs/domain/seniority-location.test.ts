@@ -52,6 +52,20 @@ describe('inferSeniority: variants seen in 2026 postings (docs/research/termos-d
     expect(inferSeniority(title)).toBe(expected)
   })
 
+  it('leaves the level unknown when the title lists several (the job is open to all of them)', () => {
+    // Real title from XP Inc. on Greenhouse (2026-12-09)
+    expect(inferSeniority('Engenheiro(a) de Software | Pleno, Sênior e Especialista')).toBeNull()
+    expect(inferSeniority('Desenvolvedor Backend Jr/Pl')).toBeNull()
+    expect(inferSeniority('Software Engineer (Mid/Senior)')).toBeNull()
+  })
+
+  it('still reads one level next to a role or a close step', () => {
+    expect(inferSeniority('Senior Tech Lead')).toBe('lead')
+    expect(inferSeniority('Senior Engineering Manager')).toBe('manager')
+    expect(inferSeniority('Staff / Principal Engineer')).toBe('principal')
+    expect(inferSeniority('Backend Developer Semi Senior')).toBe('mid')
+  })
+
   it('does not read PL/SQL as a level', () => {
     expect(inferSeniority('Desenvolvedor PL/SQL')).toBeNull()
     expect(inferSeniority('Analista PL / SQL Oracle')).toBeNull()

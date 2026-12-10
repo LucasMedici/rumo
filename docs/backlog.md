@@ -182,6 +182,12 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   "Remote" do YC é quase sempre remoto nos EUA. Retomar só se o usuário quiser vagas com relocação ou se aparecer
   um jeito barato de filtrar por região antes de testar os ATS. Se retomar: confirmar pelo domínio **exato**
   (`publicWebsite` do Ashby, link na página do board ou domínio no texto das vagas), nunca pelo nome do domínio.
+- [ ] **Workable e Teamtailor como sites de carreira** (2026-12-09, da lista do facul.dev). Hoje o Rumo lê só
+  Greenhouse, Lever e Ashby. O Workable (`apply.workable.com`) é comum em empresas da América Latina e o Teamtailor
+  é usado pela Jobsity, por exemplo. Antes: conferir se há endpoint público de vagas e os termos de cada um, e medir
+  quantas empresas que contratam no Brasil usam cada um.
+- [ ] **Get on Board e RemoteOK** (testadas em 2026-12-09, `docs/research/sites-de-vagas-manuais.md`): APIs ok, mas
+  renderam ~1–2 vagas por semana para as buscas do usuário. Integrar só se faltar vaga no uso diário.
 - [ ] **Quality Score: próximos sinais** (etapa 9, 2026-12-08). A v1 mostra selos (salário, direto da empresa, recente,
   contrata de fora, parada há mais de 30 dias, só EUA). Ideias, se fizer falta: filtro "Esconder vagas com aviso" no
   Descobrir; "per hour"/"$X/hr" como sinal de gig; descrição muito curta; "no visa sponsorship" (ficou de fora por ser

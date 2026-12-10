@@ -176,6 +176,12 @@ Nota de 0 a 100 de cada vaga para o perfil do usuário, com os motivos:
 
 Nova fonte: vagas remotas da última semana abertas à América Latina (`geo=latam`, já inclui Brasil e "Anywhere"). Termos: crédito com link, candidatura pela página da Jobicy, no máximo uma passada por hora. No teste, 3 das 236 vagas da semana serviam às buscas (pouco, mas barato e certeiro). Migration `add_jobicy_source` (só o seed); a fonte foi adicionada às 8 buscas ativas do usuário (menos a "Empresas BR").
 
+### 2026-12-09 — lista do facul.dev
+
+- Testados Get on Board, RemoteOK, Working Nomads, Programathor e Remotar: nenhum integrado (pouco volume para quem está no Brasil, feed parado ou termos que proíbem). Sites para consultar à mão: `docs/research/sites-de-vagas-manuais.md`.
+- **XP Inc.** e **Wildlife Studios** entraram no catálogo de empresas (migration `catalog_xp_wildlife`).
+- **Correção:** títulos com vários níveis ("Pleno, Sênior e Especialista", "Jr/Pl") agora ficam sem senioridade e passam nas buscas; antes eram lidos como o nível mais alto.
+
 ### Próxima — a decidir
 
 O Job Finder está completo. O usuário está fazendo o Gerador de Currículos e depois o Simulador de Entrevistas com outros agentes; o **deploy** fica para depois. Outras fontes (RemoteOK, Working Nomads) só se faltar vaga no uso diário.

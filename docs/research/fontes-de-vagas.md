@@ -195,6 +195,17 @@ sênior. Nenhuma já estava no banco. Pouco volume, mas barato (2–3 requisiç�
 `job-sources/adapters/jobicy/`: uma consulta `geo=latam` por busca, o filtro central separa (vagas só México/
 Argentina caem no filtro de local).
 
+## H. Lista do facul.dev (2026-12-09)
+
+O [facul.dev](https://www.facul.dev/pt/jobs) é uma lista curada de 211 sites de vagas (sem vagas próprias; o
+robots.txt bloqueia `/api/`). Testamos os candidatos com API: **Get on Board** (API oficial grátis, mas quase tudo
+do Chile: 1 vaga do último mês serviria), **RemoteOK** (56 das 100 mais recentes só para os EUA), **Working Nomads**
+(23 vagas no mês), **Programathor** (RSS parado desde agosto), **Remotar** (termos proíbem robôs). Nenhum integrado.
+Das ~40 empresas citadas, 9 estão no Greenhouse/Lever; **XP Inc.** e **Wildlife Studios** entraram no catálogo.
+O teste revelou que títulos com vários níveis ("Pleno, Sênior e Especialista") eram lidos como o mais alto e caíam
+das buscas de Pleno (corrigido: agora ficam sem senioridade). Os sites para consultar à mão estão em
+`sites-de-vagas-manuais.md`.
+
 ## O que NÃO fazer
 
 - **Nada de robô, coleta de endpoints "guest" ou automação logada no LinkedIn**: fere o §8.2 e o robots.txt, o risco de banimento é real e há precedente judicial.

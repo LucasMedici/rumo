@@ -88,3 +88,12 @@ export function countryMentioned(text: string | null | undefined): string | null
   const found = countriesMentioned(text)
   return found.size === 1 ? ([...found][0] ?? null) : null
 }
+
+/** "Worldwide", "Brazil", "Argentina, Brazil" or "56 países, incluindo Brasil". */
+export function describeCountries(countries: string[]): string {
+  if (countries.length === 0) return 'Worldwide'
+  if (countries.length <= 4) return countries.join(', ')
+  return countries.includes('Brazil')
+    ? `${countries.length} países, incluindo Brasil`
+    : `${countries.length} países`
+}

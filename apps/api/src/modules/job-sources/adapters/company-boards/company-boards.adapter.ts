@@ -28,7 +28,7 @@ export function createCompanyBoardsAdapter({
     key: 'company-boards',
     optionsSchema: companyBoardsOptionsSchema,
     // v2: company name and country come with the payload (boards moved to the database)
-    normalizationVersion: 2,
+    normalizationVersion: 3,
     minIntervalMs: 60 * 60 * 1000,
     alwaysCurrent: true, // career boards list only open jobs
 

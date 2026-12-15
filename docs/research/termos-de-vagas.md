@@ -111,8 +111,14 @@ Títulos encontrados nos boards em 2026-11-29:
 | 6 | Backend Java · Sênior+ · Remoto intl | iguais à 2 | base intl | sênior, staff | remoto internacional |
 | 7 | FDE · Todos · Brasil | forward deployed, forward-deployed, fde, deployed engineer, deployment engineer, agent engineer, ai implementation engineer | intern, estágio, manager, gerente, product manager, strategist, sales, account | todas | Brasil |
 | 8 | FDE · Todos · Remoto intl | iguais à 7 | iguais à 7 + public sector, federal, gov, clearance, ts/sci | todas | remoto internacional |
-| 9 | AI Engineer · Pleno/Sênior · Brasil | ai engineer, applied ai engineer, ai software engineer, llm engineer, genai engineer, generative ai engineer, engenheiro de ia, ai developer, agent engineer | research, researcher, scientist, cientista, phd, architect, sales, manager, intern, junior, trainer, annotation, per hour | pleno, sênior, staff | Brasil |
+| 9 | AI Engineer · Pleno/Sênior · Brasil | ai engineer, applied ai engineer, ai software engineer, llm engineer, genai engineer, generative ai engineer, engenheiro de ia, ai developer, agent engineer, ai automation engineer, agentic engineer | research, researcher, scientist, cientista, phd, architect, sales, manager, intern, junior, trainer, annotation, per hour | pleno, sênior, staff | Brasil |
 | 10 | AI Engineer · Sênior+ · Remoto intl | iguais à 9 | iguais à 9 + base intl | sênior, staff | remoto internacional |
+
+**Atualização de 2026-12-08** (do vídeo em `video-vagas-gringa.md`): as buscas 9 e 10 ganharam **"ai automation
+engineer"** e **"agentic engineer"**. "Agentic AI Engineer" já casava com "ai engineer" (palavras em sequência), e
+"QA Automation Engineer" continua de fora. **Design Engineer não virou busca**: é design + front-end, fora do perfil
+backend do usuário. As buscas da conta estão todas só em Pleno (decisão de 2026-11-30), diferente das senioridades
+da tabela.
 
 **Slugs de board que funcionam:**
 - Greenhouse: `anthropic`, `databricks`, `scaleai`, `gleanwork`, `stone`, `quintoandar`, `ebanx`, `vtex`

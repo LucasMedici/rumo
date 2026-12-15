@@ -12,6 +12,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   himalayas: 'Himalayas',
   'company-boards': 'Sites das empresas',
   remotive: 'Remotive',
+  jobicy: 'Jobicy',
   'github-issues': 'GitHub (comunidade BR)',
 }
 
@@ -21,6 +22,8 @@ export const SOURCE_DESCRIPTIONS: Record<string, string> = {
   himalayas:
     'Maior fonte de vagas remotas (~118 mil). Traz só as abertas a quem está no Brasil: do Brasil e remotas internacionais.',
   remotive: 'Vagas remotas internacionais. A fonte permite no máximo 4 buscas por dia.',
+  jobicy:
+    'Vagas remotas da última semana abertas à América Latina (Brasil, LATAM ou qualquer lugar).',
   'github-issues': 'Vagas de tecnologia publicadas pela comunidade brasileira no GitHub.',
 }
 

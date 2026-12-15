@@ -166,9 +166,25 @@ Nota de 0 a 100 de cada vaga para o perfil do usuário, com os motivos:
   - seção "Sobre a vaga" no detalhe, abaixo de Compatibilidade.
 - **Dados reais (85 vagas):** 43 sem selo, 27 com um, 15 com dois ou mais. Mais comuns: "Aceita Brasil" (22), "Direto da empresa" (14), mais de 30 dias (12).
 
+### Decisões de 2026-12-08 (depois da etapa 9)
+
+- **Termos novos:** as buscas de AI Engineer ganharam "ai automation engineer" e "agentic engineer".
+- **Etapa 6 (deduplicação) foi para o backlog:** nenhuma vaga do banco aparecia em mais de uma fonte. Volta quando aparecerem vagas repetidas no Descobrir.
+- **Y Combinator testado e descartado:** 216 empresas confirmadas nos ATS (4.311 vagas), mas só 3 vagas servem para quem busca do Brasil. Detalhes em `docs/research/fontes-de-vagas.md`, seção F.
+
+### ✅ Jobicy (2026-12-08)
+
+Nova fonte: vagas remotas da última semana abertas à América Latina (`geo=latam`, já inclui Brasil e "Anywhere"). Termos: crédito com link, candidatura pela página da Jobicy, no máximo uma passada por hora. No teste, 3 das 236 vagas da semana serviam às buscas (pouco, mas barato e certeiro). Migration `add_jobicy_source` (só o seed); a fonte foi adicionada às 8 buscas ativas do usuário (menos a "Empresas BR").
+
+### 2026-12-09 — lista do facul.dev
+
+- Testados Get on Board, RemoteOK, Working Nomads, Programathor e Remotar: nenhum integrado (pouco volume para quem está no Brasil, feed parado ou termos que proíbem). Sites para consultar à mão: `docs/research/sites-de-vagas-manuais.md`.
+- **XP Inc.** e **Wildlife Studios** entraram no catálogo de empresas (migration `catalog_xp_wildlife`).
+- **Correção:** títulos com vários níveis ("Pleno, Sênior e Especialista", "Jr/Pl") agora ficam sem senioridade e passam nas buscas; antes eram lidos como o nível mais alto.
+
 ### Próxima — a decidir
 
-Resta no Job Finder a **6 (deduplicação entre fontes)**. Fora da ordem: empresas do YC na descoberta, termos novos nas buscas prontas (do vídeo), módulo Estudos (`feat/study`) e o deploy.
+O Job Finder está completo. O usuário está fazendo o Gerador de Currículos e depois o Simulador de Entrevistas com outros agentes; o **deploy** fica para depois. Outras fontes (RemoteOK, Working Nomads) só se faltar vaga no uso diário.
 
 ### Depois (ordem a confirmar)
 

@@ -21,10 +21,34 @@ const RULES: [RegExp, Seniority][] = [
   ],
 ]
 
-/** Infers seniority from a job title; null when the title doesn't say. */
+const SEMI_SENIOR = /\b(semi[- ]?s[eê]nior|ssr)\b/gi
+
+/** The steps of the individual-contributor ladder (principal and staff count as one step). */
+const LADDER: Partial<Record<Seniority, string>> = {
+  junior: 'junior',
+  mid: 'mid',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'staff',
+}
+
+/**
+ * Infers seniority from a job title; null when the title doesn't say, or when it lists several
+ * levels of the ladder ("Engenheiro(a) de Software | Pleno, Sênior e Especialista", "Jr/Pl"): the
+ * job is open to more than one level, and an unknown level passes every search filter.
+ */
 export function inferSeniority(title: string): Seniority | null {
+  const steps = new Set<string>()
+  // "Semi Senior" is one level (mid), not mid + senior.
+  const rest = title.replace(SEMI_SENIOR, ' ')
+  if (rest !== title) steps.add('mid')
   for (const [pattern, seniority] of RULES) {
-    if (pattern.test(title)) return seniority
+    const step = LADDER[seniority]
+    if (step && pattern.test(rest)) steps.add(step)
+  }
+  for (const [pattern, seniority] of RULES) {
+    const range = steps.size > 1 && LADDER[seniority] !== undefined
+    if (pattern.test(title)) return range ? null : seniority
   }
   return null
 }

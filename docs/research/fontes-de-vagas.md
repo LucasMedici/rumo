@@ -28,7 +28,7 @@
 | Personio | `{empresa}.jobs.personio.de/xml` | nenhuma [V] | por empresa | Feed XML oficial [S] | Baixo | Baixo |
 | Teamtailor | `{site}/jobs.rss` | nenhuma [V] | por empresa | Não conferido | Baixo | Baixo–médio |
 | **Himalayas** | `himalayas.app/jobs/api` (cursor) e `/jobs/api/search` | nenhuma; 60 req/min, 10.000/dia com chave [V] | 118.077 [V] | "Show a visible link to the job on Himalayas"; candidatura pelo `applicationLink` **sem alterar**; "Do not pass them on to other job boards, aggregators, Google Jobs or LinkedIn Jobs" [V] | Baixo | Baixo (seguindo as regras) |
-| Jobicy | `jobicy.com/api/v2/remote-jobs` | nenhuma | 100 por página [V] | "Our free Jobs API can be used in commercial projects"; crédito com link; "no more than once per hour" [V] | Baixo | Baixo |
+| **Jobicy** ✅ (2026-12-08) | `jobicy.com/api/jobs` (cursor; o `/api/v2/remote-jobs` é legado) | nenhuma; 30 req/s por IP [V] | só os **últimos 7 dias**; `geo=latam` ≈ 236 vagas, já inclui as só do Brasil e as "Anywhere" [V] | "Fair use": uso em produtos próprios sem pedir; creditar a Jobicy com link; candidatura pelo `url` do feed (a API pública devolve a página da Jobicy; link direto para o ATS só com chave paga, US$ 0,01 por vaga); uma passada por hora no máximo; pode guardar, marcando vagas fechadas [V] | Baixo | Baixo |
 | RemoteOK | `remoteok.com/api` | nenhuma | 100 mais recentes [V] | "Please link back (with follow…)… If you do not we'll have to suspend API access" [V] | Baixo | Baixo |
 | We Work Remotely | RSS por categoria | nenhuma | 25–100 [V] | Termos da API proíbem "scraping, copying, saving, or storing" (página deu 403) [S] | Baixo | Médio — **não armazenar** até esclarecer |
 | Arbeitnow | `arbeitnow.com/api/job-board-api` | nenhuma | 300/página, foco Alemanha [V] | "For commercial use, please get in touch and propose a monthly fee" [V] | Baixo | Exige acordo |
@@ -165,6 +165,46 @@ Mesma estrutura da etapa 4.5 (`CompanyBoardsService`, `company_boards`):
 
 Custo: a primeira passada faz no máximo ~9.000 requisições (~750 empresas × 4 slugs × 3 ATS), quase todas 404
 rápidas; depois, só as empresas novas e as mudanças.
+
+### Experimento de 2026-12-08: vale a pena para o usuário? [V]
+
+Testamos as **730** empresas contratando com região Remote, Fully Remote, Latin America ou Brazil (yc-oss
+`hiring.json`, 1.472 empresas). Para cada uma, 4 variações de slug nos três ATS, com até 4 requisições
+simultâneas por site: **3.737 requisições em 2,5 min**.
+
+- **285 tinham alguma página; 216 confirmadas** (184 Ashby, 32 Greenhouse, 10 Lever), com **4.311 vagas**.
+- **Confirmação confiável:** o site da empresa no YC é igual ao `publicWebsite` da página do Ashby
+  (`jobs.ashbyhq.com/{slug}` traz esse campo no HTML), ou o domínio aparece na página do board ou no texto das
+  vagas. **Comparar só o nome do domínio é perigoso:** `conduit.ai` × `conduit.xyz`, `parallel.bio` ×
+  `parallel.ai`, `atomic.industries` × `atomic.vc` e `morpho.ai` × `morpho.org` são empresas diferentes. Com o
+  domínio exato, todos os falsos positivos conhecidos caem. Greenhouse e Lever às vezes não mostram o site
+  (Algolia, Flexport, Checkr ficaram sem confirmação: perda aceitável, na dúvida não ativar).
+- **Resultado com as buscas do usuário:** das 4.311 vagas, 214 batem com o cargo, mas **só 3** são no Brasil ou
+  remotas aceitando o Brasil (Taktile, Gigs, ARQ). As outras são em San Francisco, Nova York, Londres, Tóquio,
+  Bengaluru ou "Remote" nos EUA. O "Remote" do diretório do YC quase sempre significa remoto nos EUA.
+- **Conclusão:** para quem mora no Brasil, o YC rende quase nada pelo custo (milhares de requisições por semana).
+  **Não integrado** (decisão em 2026-12-08). Volta a fazer sentido se o usuário buscar vagas presenciais/híbridas
+  fora do Brasil (relocação) ou se surgir um filtro de região melhor na origem.
+
+## G. Jobicy (integrada em 2026-12-08) [V]
+
+Teste com as buscas do usuário antes de integrar: das 236 vagas da semana abertas à América Latina (Software
+Engineering 55, Data 40, Sales 22…; níveis: Senior 100, Any 81, Director 46, Midweight 7), **3 serviam** (FDE no
+Supabase, AI Automation Engineer na Airtm, Full Stack AI Engineer na Enumerate); 7 se as buscas aceitassem
+sênior. Nenhuma já estava no banco. Pouco volume, mas barato (2–3 requisições por busca) e certeiro. Adapter em
+`job-sources/adapters/jobicy/`: uma consulta `geo=latam` por busca, o filtro central separa (vagas só México/
+Argentina caem no filtro de local).
+
+## H. Lista do facul.dev (2026-12-09)
+
+O [facul.dev](https://www.facul.dev/pt/jobs) é uma lista curada de 211 sites de vagas (sem vagas próprias; o
+robots.txt bloqueia `/api/`). Testamos os candidatos com API: **Get on Board** (API oficial grátis, mas quase tudo
+do Chile: 1 vaga do último mês serviria), **RemoteOK** (56 das 100 mais recentes só para os EUA), **Working Nomads**
+(23 vagas no mês), **Programathor** (RSS parado desde agosto), **Remotar** (termos proíbem robôs). Nenhum integrado.
+Das ~40 empresas citadas, 9 estão no Greenhouse/Lever; **XP Inc.** e **Wildlife Studios** entraram no catálogo.
+O teste revelou que títulos com vários níveis ("Pleno, Sênior e Especialista") eram lidos como o mais alto e caíam
+das buscas de Pleno (corrigido: agora ficam sem senioridade). Os sites para consultar à mão estão em
+`sites-de-vagas-manuais.md`.
 
 ## O que NÃO fazer
 

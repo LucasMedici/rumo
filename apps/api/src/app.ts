@@ -6,6 +6,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod'
 import type { Container } from './container.js'
+import { aiRoutes } from './modules/ai/ai.routes.js'
 import { companyBoardsRoutes } from './modules/company-boards/company-boards.routes.js'
 import { healthRoutes } from './modules/health/health.routes.js'
 import { identityRoutes } from './modules/identity/identity.routes.js'
@@ -83,6 +84,13 @@ export function buildApp(container: Container) {
     }),
   )
   app.register(storageRoutes({ storageService: container.storageService, requireAuth }))
+  app.register(
+    aiRoutes({
+      aiConnectionsService: container.aiConnectionsService,
+      usersService: container.usersService,
+      requireAuth,
+    }),
+  )
 
   app.addHook('onClose', () => container.dispose())
 

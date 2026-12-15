@@ -27,6 +27,18 @@ const envSchema = z.object({
   RETENTION_UNSEEN_DAYS: z.coerce.number().int().positive().default(30),
   /** Jobs without interaction found longer ago than this are removed. */
   RETENTION_MAX_AGE_DAYS: z.coerce.number().int().positive().default(60),
+  /**
+   * Master key (base64 of 32 random bytes: `openssl rand -base64 32`) that encrypts the users' AI
+   * API keys in the database. Without it the API runs, but AI keys can't be saved. Changing it
+   * makes the saved keys unreadable (the users connect again).
+   */
+  AI_KEYS_ENCRYPTION_KEY: z
+    .string()
+    .trim()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, {
+      message: 'must be base64 of 32 bytes (openssl rand -base64 32)',
+    })
+    .optional(),
   /** Database size limit of the provider's plan (Supabase Free: 500 MB). */
   DATABASE_SIZE_LIMIT_MB: z.coerce.number().int().positive().default(500),
 })

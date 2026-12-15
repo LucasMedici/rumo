@@ -1,8 +1,10 @@
 import type { Env } from './config/env.js'
 import { SupabaseTokenVerifier } from './infra/auth/supabase-token-verifier.js'
 import type { TokenVerifier } from './infra/auth/token-verifier.js'
+import { createSecretBox, parseMasterKey } from './infra/crypto/secret-box.js'
 import { createHttpClient } from './infra/http/http-client.js'
 import { createPrisma, type Prisma } from './infra/prisma.js'
+import { AiConnectionsService } from './modules/ai/ai-connections.service.js'
 import { CompanyBoardDirectory } from './modules/company-boards/company-board-directory.js'
 import { CompanyBoardsService } from './modules/company-boards/company-boards.service.js'
 import { UsersService } from './modules/identity/users.service.js'
@@ -32,6 +34,7 @@ export type Container = {
   storageService: StorageService
   profileService: ProfileService
   companyBoardsService: CompanyBoardsService
+  aiConnectionsService: AiConnectionsService
   dispose(): Promise<void>
 }
 
@@ -90,6 +93,13 @@ export function createContainer(env: Env): Container {
       profile: profileService,
     }),
     companyBoardsService,
+    aiConnectionsService: new AiConnectionsService({
+      prisma,
+      http,
+      secretBox: env.AI_KEYS_ENCRYPTION_KEY
+        ? createSecretBox(parseMasterKey(env.AI_KEYS_ENCRYPTION_KEY))
+        : null,
+    }),
     ingestionRunner,
     profileService,
     storageService: new StorageService({

@@ -36,6 +36,7 @@ model User {
   profile          UserProfile?
   skills           UserSkill[]
   companyBoards    UserCompanyBoard[]
+  aiConnections    UserAiConnection[]
 
   @@map("users")
 }
@@ -96,6 +97,37 @@ model UserSkill {
 
   @@id([userId, skill])
   @@map("user_skills")
+}
+
+// ─── AI connections ──────────────────────────────────────────────────────────────────────
+
+/// AI platforms the user can connect with their own API key.
+enum AiProvider {
+  openai
+
+  @@map("ai_provider")
+}
+
+/// The user's API key for an AI platform (resumes are generated with it). The key is stored
+/// encrypted (AES-256-GCM, master key in AI_KEYS_ENCRYPTION_KEY) and never returned by the API.
+model UserAiConnection {
+  userId       String     @map("user_id") @db.Uuid
+  provider     AiProvider
+  /// `v1.<iv>.<tag>.<ciphertext>`, bound to "<user_id>:<provider>"
+  encryptedKey String     @map("encrypted_key")
+  /// Start and end of the key, to recognize it on screen ("sk-proj-…a1b2")
+  keyHint      String     @map("key_hint")
+  /// Model chosen for the resumes
+  model        String?
+  /// Last time the platform accepted the key
+  verifiedAt   DateTime   @map("verified_at") @db.Timestamptz(6)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, provider])
+  @@map("user_ai_connections")
 }
 
 // ─── Jobs (global facts) ─────────────────────────────────────────────────────────────────

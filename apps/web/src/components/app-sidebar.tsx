@@ -8,6 +8,7 @@ import {
   LogOut,
   Mic,
   Search,
+  Settings,
   Telescope,
   UserRound,
 } from 'lucide-react'
@@ -42,6 +43,7 @@ const NAV = [
   { href: '/jobs', label: 'Minhas vagas', icon: Briefcase },
   { href: '/searches', label: 'Filtros de busca', icon: Search },
   { href: '/profile', label: 'Perfil', icon: UserRound },
+  { href: '/settings', label: 'Configurações', icon: Settings },
 ]
 
 /** Modules on the roadmap, shown so the hub structure is visible (not clickable yet). */

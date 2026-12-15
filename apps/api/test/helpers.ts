@@ -4,6 +4,7 @@ import type { Container } from '../src/container.js'
 import { InvalidTokenError, type TokenVerifier } from '../src/infra/auth/token-verifier.js'
 import type { HttpClient } from '../src/infra/http/http-client.js'
 import type { Prisma } from '../src/infra/prisma.js'
+import { AiConnectionsService } from '../src/modules/ai/ai-connections.service.js'
 import { CompanyBoardsService } from '../src/modules/company-boards/company-boards.service.js'
 import { UsersService } from '../src/modules/identity/users.service.js'
 import { IngestionRunner } from '../src/modules/ingestion/ingestion-runner.js'
@@ -31,6 +32,7 @@ export const testEnv: Env = {
   RETENTION_UNSEEN_DAYS: 30,
   RETENTION_MAX_AGE_DAYS: 60,
   DATABASE_SIZE_LIMIT_MB: 500,
+  AI_KEYS_ENCRYPTION_KEY: undefined,
 }
 
 /** Verifier that rejects every token unless a test provides one. */
@@ -51,6 +53,7 @@ type TestOverrides = {
   storageService?: StorageService
   profileService?: ProfileService
   companyBoardsService?: CompanyBoardsService
+  aiConnectionsService?: AiConnectionsService
 }
 
 /** Builds the app with fakes, for HTTP tests that must not touch the database or the network. */
@@ -65,6 +68,7 @@ export function buildTestApp({
   storageService,
   profileService,
   companyBoardsService,
+  aiConnectionsService,
 }: TestOverrides = {}) {
   const fakePrisma = prisma as Prisma
   const jobs = jobsService ?? new JobsService(fakePrisma)
@@ -91,6 +95,9 @@ export function buildTestApp({
     companyBoardsService:
       companyBoardsService ??
       new CompanyBoardsService({ prisma: fakePrisma, http: noNetwork, searches }),
+    aiConnectionsService:
+      aiConnectionsService ??
+      new AiConnectionsService({ prisma: fakePrisma, http: noNetwork, secretBox: null }),
     storageService:
       storageService ??
       new StorageService({

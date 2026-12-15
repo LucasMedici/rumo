@@ -203,6 +203,12 @@ Pedido do usuário em 2026-12-08, em paralelo ao Job Finder (worktree `../rumo-r
 - **IA com a chave do próprio usuário:** Configurações → Conexões → Chaves de API. O Rumo identifica a plataforma pela chave, lista os modelos que ela alcança e recomenda um. A chave fica criptografada no banco e nunca volta ao navegador. Para testar há só chave da **OpenAI**: ela é a primeira integração.
 - **Ordem:** ✅ Perfil estilo LinkedIn → Configurações/IA → importar o perfil do LinkedIn (PDF) → gerar currículo por vaga (com checagem de invenções no código) → PDF.
 
+### Configurações → chaves de API (2026-12-15, em teste)
+
+- Módulo `ai` na API: `user_ai_connections` (uma chave por plataforma, criptografada com AES-256-GCM, chave-mestra em `AI_KEYS_ENCRYPTION_KEY`, ligada a "usuário:plataforma"), rotas `/ai/connections` (testar e salvar a chave listando os modelos, escolher modelo, remover; teste de chave limitado a 10/min). A chave nunca volta ao navegador, só o começo e o fim (`sk-proj-…a1b2`).
+- **Sem selos de "recomendado/mais barato"** (decisão do usuário em 2026-12-15): a OpenAI não informa preços pela API e os nomes não dizem o preço (de "gpt-5-nano" passou a faixas como "gpt-6-luna"); a regra pelo nome errou duas vezes. A lista vem dos mais novos para os mais antigos, o usuário escolhe o modelo (nenhum é pré-escolhido) e a tela leva à página de preços da OpenAI.
+- **Na geração de currículos:** mostrar o custo real de cada currículo a partir dos tokens que a plataforma informa. Para os testes o usuário usa o modelo mais barato (gpt-6-luna, ~US$ 0,10/0,50 por milhão em fontes de terceiros de 2026).
+
 ### ✅ Perfil estilo LinkedIn (2026-12-09)
 
 - O Perfil virou a base de carreira: cabeçalho (nome, título, onde mora, contatos), sobre, experiências (período, conquistas uma por linha, tecnologias usadas), competências por categoria, formação, certificados, projetos, idiomas com nível e "O que você procura".

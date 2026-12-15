@@ -7,6 +7,11 @@ Cada item tem o **porquê** e **quando** faz sentido. Marque `[x]` ao concluir (
 
 ## 🔴 Antes de abrir para outros usuários / deploy
 
+- [ ] **`AI_KEYS_ENCRYPTION_KEY` no servidor de produção** (2026-12-15). Criptografa as chaves de IA dos
+  usuários. Usar **o mesmo valor** de todo lugar que acessa o mesmo banco (hoje está nos `.env` locais):
+  com outro valor, as chaves salvas ficam ilegíveis e cada usuário precisa conectar de novo. Guardar no
+  gerenciador de segredos do deploy, nunca no repositório. Trocar a chave exige um script que reabra e
+  recriptografe as chaves (o formato `v1.` já prevê a troca).
 - [ ] **Domínio próprio** (ex.: `rumo.com.br` no registro.br ou `.app`/`.com` na Cloudflare).
   Necessário para e-mail profissional e para o deploy. ~R$ 40/ano (`.com.br`) ou ~US$ 10–15/ano.
 - [ ] **SMTP próprio no Supabase Auth com Resend.**

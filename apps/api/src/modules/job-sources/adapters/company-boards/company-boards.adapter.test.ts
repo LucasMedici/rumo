@@ -126,6 +126,66 @@ describe('company boards adapter: fetch', () => {
     ).rejects.toThrow('Service Unavailable')
   })
 
+  /** Collects until the source fails, keeping what came before. */
+  async function collectUntilError(iterable: AsyncIterable<RawPosting>) {
+    const items: RawPosting[] = []
+    try {
+      for await (const item of iterable) items.push(item)
+      return { items, error: null }
+    } catch (error) {
+      return { items, error: error as Error }
+    }
+  }
+
+  it('fetches the companies after one that fails, then reports the failure', async () => {
+    const getJson = vi.fn(async (url: string | URL) => {
+      if (String(url).includes('vtex')) throw new HttpError('HTTP 500', 500, String(url))
+      // An answer the provider can't read is that company's problem too.
+      if (String(url).includes('ashby')) return { jobs: [null] }
+      return String(url).includes('lever') ? leverFixture : greenhouseFixture
+    })
+
+    const { items, error } = await collectUntilError(
+      adapter.fetch(
+        query(['greenhouse:anthropic', 'greenhouse:vtex', 'ashby:openai', 'lever:palantir']),
+        { http: { getJson }, report: () => {} },
+      ),
+    )
+
+    expect(getJson).toHaveBeenCalledTimes(4)
+    expect(items).toHaveLength(greenhouseFixture.jobs.length + leverFixture.length)
+    expect(error?.message).toMatch(/^2 of 4 companies failed: VTEX: HTTP 500 \| OpenAI: /)
+  })
+
+  it('stops trying a platform that does not answer, but not the others', async () => {
+    const down: BoardInfo[] = Array.from({ length: 5 }, (_, index) => ({
+      id: `greenhouse:c${index}`,
+      provider: 'greenhouse',
+      slug: `c${index}`,
+      name: `C${index}`,
+      countryCode: null,
+    }))
+    const lever = known.filter((board) => board.provider === 'lever')
+    const withDown = createCompanyBoardsAdapter({
+      directory: { describe: async () => [...down, ...lever] },
+      pauseMs: 0,
+    })
+    const getJson = vi.fn(async (url: string | URL) => {
+      if (String(url).includes('greenhouse')) {
+        throw new HttpError('Request failed: timeout', null, String(url))
+      }
+      return leverFixture
+    })
+
+    const { items, error } = await collectUntilError(
+      withDown.fetch(query(['lever:palantir']), { http: { getJson }, report: () => {} }),
+    )
+
+    expect(getJson).toHaveBeenCalledTimes(3 + 1)
+    expect(items).toHaveLength(leverFixture.length)
+    expect(error?.message).toContain('5 of 6 companies failed')
+  })
+
   it('only lists open jobs, so the posting-age retention rule does not apply', () => {
     expect(adapter.alwaysCurrent).toBe(true)
   })

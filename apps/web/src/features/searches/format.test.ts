@@ -96,6 +96,17 @@ describe('describeRun', () => {
     ).toBe('3 novas · 17 vagas analisadas')
     expect(describeRun(run({ status: 'succeeded' }), NOW)).toBe('nenhuma nova · 0 vagas analisadas')
   })
+
+  it('tells a source that failed from one that failed midway', () => {
+    const stats = run({}).stats
+    expect(describeRun(run({ status: 'failed' }), NOW)).toContain('Não foi possível buscar')
+    expect(
+      describeRun(run({ status: 'failed', stats: { ...stats, fetched: 2, failed: 2 } }), NOW),
+    ).toContain('Não foi possível buscar')
+    expect(
+      describeRun(run({ status: 'failed', stats: { ...stats, fetched: 17, created: 3 } }), NOW),
+    ).toBe('Buscou só uma parte: 3 novas · 17 vagas analisadas')
+  })
 })
 
 describe('batchProgress / batchTotals', () => {

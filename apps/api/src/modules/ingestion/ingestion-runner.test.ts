@@ -329,6 +329,24 @@ describe('IngestionRunner.executeRun', () => {
     expect(finalRun()).toMatchObject({ status: 'failed', error: 'HTTP 503', stage: null })
   })
 
+  it('keeps what the source sent before failing', async () => {
+    const adapter = fakeAdapter([])
+    adapter.fetch = async function* () {
+      yield posting('1', { title: 'Job A' })
+      throw new Error('1 of 2 companies failed')
+    }
+    const { runner, finalRun, links } = setup([adapter])
+
+    await runner.executeRun(RUN_ID, 'fake', [search('any')])
+
+    expect(links()).toEqual([{ searchId: 'any', jobId: 'job-1' }])
+    expect(finalRun()).toMatchObject({
+      status: 'failed',
+      error: '1 of 2 companies failed',
+      stats: { fetched: 1, created: 1 },
+    })
+  })
+
   it('writes what the source reports as the run stage (progress panel)', async () => {
     const adapter = fakeAdapter([], { stages: ['backend-br/vagas', 'backend-br/vagas · página 2'] })
     const { runner, runUpdates } = setup([adapter])

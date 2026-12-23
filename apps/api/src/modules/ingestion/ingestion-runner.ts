@@ -169,16 +169,21 @@ export class IngestionRunner {
 
       let chunk: RawPosting[] = []
       const report = (stage: string) => progress.update({ stage })
-      for await (const posting of adapter.fetch(query, { http, report })) {
-        state.stats.fetched++
-        chunk.push(posting)
-        if (chunk.length >= CHUNK_SIZE) {
-          await this.processChunk(adapter, chunk, targets, cutoffs, state)
-          progress.update({ processed: state.stats.fetched })
-          chunk = []
+      try {
+        for await (const posting of adapter.fetch(query, { http, report })) {
+          state.stats.fetched++
+          chunk.push(posting)
+          if (chunk.length >= CHUNK_SIZE) {
+            const full = chunk
+            chunk = []
+            await this.processChunk(adapter, full, targets, cutoffs, state)
+            progress.update({ processed: state.stats.fetched })
+          }
         }
+      } finally {
+        // Also when the source fails midway: what it already sent is kept.
+        if (chunk.length > 0) await this.processChunk(adapter, chunk, targets, cutoffs, state)
       }
-      if (chunk.length > 0) await this.processChunk(adapter, chunk, targets, cutoffs, state)
     } catch (error) {
       fatal = describe(error)
       this.logger.error({ err: error, runId, sourceKey }, 'ingestion run failed')

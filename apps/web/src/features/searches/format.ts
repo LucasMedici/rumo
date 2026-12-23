@@ -115,10 +115,15 @@ export function describeRun(run: IngestionRun, now = new Date()): string {
       ? `${run.stage} · ${plural(run.processed, 'vaga analisada', 'vagas analisadas')}`
       : (run.stage ?? 'Buscando…')
   }
-  if (run.status === 'failed') return 'Não foi possível buscar agora. Tente mais tarde.'
-  const { created, fetched } = run.stats
+  const { created, fetched, failed } = run.stats
+  // A source can fail midway (one company of many): what came before was saved.
+  const partial = run.status === 'failed' && fetched > failed
+  if (run.status === 'failed' && !partial) {
+    return 'Não foi possível buscar agora. Tente mais tarde.'
+  }
   const news = created > 0 ? plural(created, 'nova', 'novas') : 'nenhuma nova'
-  return `${news} · ${plural(fetched, 'vaga analisada', 'vagas analisadas')}`
+  const summary = `${news} · ${plural(fetched, 'vaga analisada', 'vagas analisadas')}`
+  return partial ? `Buscou só uma parte: ${summary}` : summary
 }
 
 /** 0–1: finished sources count fully, the current one a little (it shows it is moving). */

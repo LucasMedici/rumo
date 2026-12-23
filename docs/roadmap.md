@@ -203,6 +203,21 @@ Pedido do usuário em 2026-12-08, em paralelo ao Job Finder (worktree `../rumo-r
 - **IA com a chave do próprio usuário:** Configurações → Conexões → Chaves de API. O Rumo identifica a plataforma pela chave, lista os modelos que ela alcança e recomenda um. A chave fica criptografada no banco e nunca volta ao navegador. Para testar há só chave da **OpenAI**: ela é a primeira integração.
 - **Ordem:** ✅ Perfil estilo LinkedIn → Configurações/IA → importar o perfil do LinkedIn (PDF) → gerar currículo por vaga (com checagem de invenções no código) → PDF.
 
+### ⏭️ Depois: editar, exportar PDF e modelos de currículo
+
+Pedido do usuário em 2026-12-23, para mais à frente (não é a próxima entrega). As decisões ainda estão abertas.
+
+- **Editar** o texto gerado antes de exportar. Decidido em 2026-12-22 que vem junto com o PDF.
+- **Exportar PDF.** Opções: imprimir pelo navegador com CSS de impressão (sem dependência) ou gerar na API (react-pdf/Puppeteer, mais controle e mais peso). O Storage do Supabase entra só se o PDF precisar ficar guardado.
+- **Modelos (templates):** mais de um visual, por exemplo clássico de uma coluna (amigável a ATS) e moderno, escolhido na hora de exportar. O conteúdo continua o mesmo JSON: trocar de modelo não gera de novo nem custa tokens.
+
+### ✅ Gerar currículo por vaga (2026-12-22)
+
+- Botão no detalhe da vaga e página **Currículos** (`/resumes`). Tabela `resumes` (migration `20261222000000_resumes`), com o conteúdo em JSON, o idioma da vaga, os tokens e o custo.
+- **Checagem contra invenções no código:** empresas, datas, formação, certificados e contatos são copiados do Perfil. A IA só escolhe, reescreve e traduz. Número, tecnologia ou senioridade que não estão no Perfil fazem o texto voltar ao original, e a tela mostra a correção.
+- O custo de cada currículo vem dos tokens vezes o preço que o usuário informa por modelo em Configurações.
+- Ajustes do primeiro teste (2026-12-23): no máximo 15 competências (as que a vaga pede primeiro, depois as do emprego mais recente) e bullets da mesma experiência sem repetir o mesmo assunto.
+
 ### ✅ Configurações → chaves de API (2026-12-15, na `main` em 2026-12-22)
 
 - Módulo `ai` na API: `user_ai_connections` (uma chave por plataforma, criptografada com AES-256-GCM, chave-mestra em `AI_KEYS_ENCRYPTION_KEY`, ligada a "usuário:plataforma"), rotas `/ai/connections` (testar e salvar a chave listando os modelos, escolher modelo, remover; teste de chave limitado a 10/min). A chave nunca volta ao navegador, só o começo e o fim (`sk-proj-…a1b2`).

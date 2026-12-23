@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useProfile } from '@/features/profile/api'
 import { compareSkills, describeComparison, skillLevels } from '@/features/profile/match'
+import { JobResumeSection } from '@/features/resumes/components/job-resume-section'
 import { useDismissJob, useRestoreJob, useSaveJob } from '../api'
 import {
   countryName,
@@ -122,6 +123,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
       </header>
 
       <TrackingPanel job={job} />
+
+      <JobResumeSection job={job} />
 
       {facts.length > 0 ? (
         <Card>

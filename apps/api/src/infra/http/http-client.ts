@@ -4,11 +4,15 @@ export class HttpError extends Error {
     message: string,
     public readonly status: number | null,
     public readonly url: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { body?: unknown },
   ) {
     super(message, options)
     this.name = 'HttpError'
+    this.body = options?.body
   }
+
+  /** The error response's JSON body, when it had one (APIs explain the error there). */
+  readonly body: unknown
 }
 
 type FetchFn = typeof fetch
@@ -30,6 +34,18 @@ export type HttpClient = {
   getJson(url: string | URL, init?: { headers?: Record<string, string> }): Promise<unknown>
 }
 
+/**
+ * POST with a JSON body, for paid calls (AI generation): **never retried**, since a timeout
+ * doesn't mean the platform didn't do (and charge) the work.
+ */
+export type JsonPoster = {
+  postJson(
+    url: string | URL,
+    body: unknown,
+    init?: { headers?: Record<string, string>; timeoutMs?: number },
+  ): Promise<unknown>
+}
+
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504])
 const MAX_RETRY_AFTER_MS = 60_000
 
@@ -44,8 +60,34 @@ export function createHttpClient({
   userAgent = 'Rumo/0.1 (personal job search)',
   fetch: fetchFn = fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-}: HttpClientOptions = {}): HttpClient {
+}: HttpClientOptions = {}): HttpClient & JsonPoster {
   return {
+    async postJson(url, body, init) {
+      const target = String(url)
+      let response: Response
+      try {
+        response = await fetchFn(target, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'User-Agent': userAgent,
+            ...init?.headers,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(init?.timeoutMs ?? timeoutMs),
+        })
+      } catch (error) {
+        throw new HttpError(`Request failed: ${describe(error)}`, null, target, { cause: error })
+      }
+      const json: unknown = await response.json().catch(() => undefined)
+      if (!response.ok) {
+        throw new HttpError(`HTTP ${response.status}`, response.status, target, { body: json })
+      }
+      if (json === undefined) throw new HttpError('Invalid JSON response', response.status, target)
+      return json
+    },
+
     async getJson(url, init) {
       const target = String(url)
       let lastError: unknown

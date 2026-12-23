@@ -58,6 +58,14 @@ export function aiErrorMessage(error: unknown): string {
       return 'O servidor do Rumo ainda não está configurado para guardar chaves de IA.'
     case 'AI_MODEL_UNAVAILABLE':
       return 'Esse modelo não está disponível para a sua chave.'
+    case 'AI_NOT_CONNECTED':
+      return 'Conecte uma chave de IA nas Configurações para gerar currículos.'
+    case 'AI_MODEL_NOT_SELECTED':
+      return 'Escolha o modelo da IA nas Configurações para gerar currículos.'
+    case 'AI_QUOTA_EXCEEDED':
+      return 'A sua conta da OpenAI está sem créditos. Adicione créditos lá e tente de novo.'
+    case 'AI_INVALID_OUTPUT':
+      return 'A IA devolveu uma resposta incompleta. Tente de novo (ou escolha outro modelo).'
     case 'RATE_LIMITED':
       return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.'
     case 'VALIDATION_ERROR':
@@ -65,4 +73,24 @@ export function aiErrorMessage(error: unknown): string {
     default:
       return 'Não foi possível falar com o Rumo agora. Tente novamente.'
   }
+}
+
+/**
+ * A price typed by the user ("0,10", "0.1", "US$ 0,10"): the number, null when empty, or
+ * undefined when it isn't a valid price.
+ */
+export function parsePrice(text: string): number | null | undefined {
+  const value = text
+    .replace(/US\$|\$/g, '')
+    .trim()
+    .replace(',', '.')
+  if (value === '') return null
+  if (!/^\d+(\.\d+)?$/.test(value)) return undefined
+  const price = Number(value)
+  return price <= 1_000 ? price : undefined
+}
+
+/** A price in the field: "0,1" for 0.1 (pt-BR decimal comma). */
+export function formatPriceInput(price: number | null): string {
+  return price === null ? '' : String(price).replace('.', ',')
 }

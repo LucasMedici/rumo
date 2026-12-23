@@ -16,6 +16,8 @@ const connection = {
   keyHint: 'sk-proj-…a1b2',
   model: 'gpt-5-mini',
   verifiedAt: '2026-12-15T12:00:00.000Z',
+  inputPrice: null,
+  outputPrice: null,
 }
 const models = [{ id: 'gpt-5-mini' }]
 
@@ -24,7 +26,7 @@ function setup() {
     list: vi.fn(async () => ({ available: true, connections: [connection] })),
     connect: vi.fn(async () => ({ connection, models })),
     models: vi.fn(async () => ({ connection, models })),
-    setModel: vi.fn(async () => connection),
+    update: vi.fn(async () => connection),
     remove: vi.fn(async () => {}),
   }
   const usersService = { syncFromIdentity: vi.fn(async () => ({}) as never) }
@@ -112,7 +114,26 @@ describe('ai routes', () => {
       payload: { model: 'gpt-5' },
     })
     expect(patched.statusCode).toBe(200)
-    expect(service.setModel).toHaveBeenCalledWith(USER_ID, 'openai', 'gpt-5')
+    expect(service.update).toHaveBeenCalledWith(USER_ID, 'openai', { model: 'gpt-5' })
+
+    const priced = await app.inject({
+      method: 'PATCH',
+      url: '/ai/connections/openai',
+      headers: AUTH,
+      payload: { inputPrice: 0.1, outputPrice: 0.5 },
+    })
+    expect(priced.statusCode).toBe(200)
+    expect(service.update).toHaveBeenLastCalledWith(USER_ID, 'openai', {
+      inputPrice: 0.1,
+      outputPrice: 0.5,
+    })
+    const empty = await app.inject({
+      method: 'PATCH',
+      url: '/ai/connections/openai',
+      headers: AUTH,
+      payload: {},
+    })
+    expect(empty.statusCode).toBe(400)
 
     const removed = await app.inject({
       method: 'DELETE',

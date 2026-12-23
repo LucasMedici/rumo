@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { aiErrorMessage, detectKeyPlatform, keyHintMessage } from './ai-format'
+import {
+  aiErrorMessage,
+  detectKeyPlatform,
+  formatPriceInput,
+  keyHintMessage,
+  parsePrice,
+} from './ai-format'
 
 describe('detectKeyPlatform', () => {
   it('recognizes the platforms by the key prefix', () => {
@@ -33,5 +39,28 @@ describe('aiErrorMessage', () => {
       /Espere um minuto/,
     )
     expect(aiErrorMessage(new Error('network'))).toMatch(/Tente novamente/)
+  })
+})
+
+describe('parsePrice', () => {
+  it('accepts decimal commas and dots, with or without the currency', () => {
+    expect(parsePrice('0,10')).toBe(0.1)
+    expect(parsePrice('0.5')).toBe(0.5)
+    expect(parsePrice('US$ 1,25')).toBe(1.25)
+    expect(parsePrice('2')).toBe(2)
+  })
+
+  it('treats an empty field as "no price" and rejects anything else', () => {
+    expect(parsePrice('  ')).toBeNull()
+    expect(parsePrice('abc')).toBeUndefined()
+    expect(parsePrice('-1')).toBeUndefined()
+    expect(parsePrice('1.000,50')).toBeUndefined()
+    expect(parsePrice('5000')).toBeUndefined()
+  })
+
+  it('round-trips with the field format', () => {
+    expect(formatPriceInput(0.1)).toBe('0,1')
+    expect(formatPriceInput(null)).toBe('')
+    expect(parsePrice(formatPriceInput(1.25))).toBe(1.25)
   })
 })

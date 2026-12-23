@@ -19,6 +19,7 @@ import { remotiveAdapter } from './modules/job-sources/adapters/remotive/remotiv
 import { createSourceRegistry } from './modules/job-sources/core/registry.js'
 import { JobsService } from './modules/jobs/jobs.service.js'
 import { ProfileService } from './modules/profile/profile.service.js'
+import { ResumesService } from './modules/resumes/resumes.service.js'
 import { SearchesService } from './modules/searches/searches.service.js'
 import { StorageService } from './modules/storage/storage.service.js'
 
@@ -35,6 +36,7 @@ export type Container = {
   profileService: ProfileService
   companyBoardsService: CompanyBoardsService
   aiConnectionsService: AiConnectionsService
+  resumesService: ResumesService
   dispose(): Promise<void>
 }
 
@@ -68,6 +70,13 @@ export function createContainer(env: Env): Container {
   const searchesService = new SearchesService({ prisma, registry, jobs: jobsService })
   const http = createHttpClient()
   const companyBoardsService = new CompanyBoardsService({ prisma, http, searches: searchesService })
+  const aiConnectionsService = new AiConnectionsService({
+    prisma,
+    http,
+    secretBox: env.AI_KEYS_ENCRYPTION_KEY
+      ? createSecretBox(parseMasterKey(env.AI_KEYS_ENCRYPTION_KEY))
+      : null,
+  })
   const ingestionRunner = new IngestionRunner({
     prisma,
     registry,
@@ -93,12 +102,12 @@ export function createContainer(env: Env): Container {
       profile: profileService,
     }),
     companyBoardsService,
-    aiConnectionsService: new AiConnectionsService({
+    aiConnectionsService,
+    resumesService: new ResumesService({
       prisma,
-      http,
-      secretBox: env.AI_KEYS_ENCRYPTION_KEY
-        ? createSecretBox(parseMasterKey(env.AI_KEYS_ENCRYPTION_KEY))
-        : null,
+      profile: profileService,
+      jobs: jobsService,
+      ai: aiConnectionsService,
     }),
     ingestionRunner,
     profileService,

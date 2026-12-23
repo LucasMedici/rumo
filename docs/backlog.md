@@ -156,6 +156,10 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   Quando houver usuário fora do Brasil: escolher o código do país (DDI) e usar uma máscara por país.
 - [ ] **Perfil: cidades fora do Brasil** (2026-12-09). O autocomplete de local oferece os municípios do
   IBGE e os países; quem mora fora escolhe só o país. Uma lista mundial de cidades (GeoNames) resolveria.
+- [ ] **Currículos: editar, exportar PDF e outros modelos** (2026-12-23). A geração por vaga está
+  pronta. Falta editar o texto, exportar em PDF e ter mais de um visual (ex.: clássico para ATS e
+  moderno). Opções e decisões em aberto: `docs/roadmap.md`, seção "Depois: editar, exportar PDF e
+  modelos de currículo".
 - [ ] **i18n da interface** (pt-BR / en).
 - [ ] **Landing page** de verdade na home (`/`).
 

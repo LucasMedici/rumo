@@ -13,6 +13,7 @@ import { identityRoutes } from './modules/identity/identity.routes.js'
 import { searchRunsRoutes } from './modules/ingestion/search-runs.routes.js'
 import { jobsRoutes } from './modules/jobs/jobs.routes.js'
 import { profileRoutes } from './modules/profile/profile.routes.js'
+import { resumesRoutes } from './modules/resumes/resumes.routes.js'
 import { searchesRoutes } from './modules/searches/searches.routes.js'
 import { storageRoutes } from './modules/storage/storage.routes.js'
 import { createRequireAuth } from './shared/auth.js'
@@ -87,6 +88,13 @@ export function buildApp(container: Container) {
   app.register(
     aiRoutes({
       aiConnectionsService: container.aiConnectionsService,
+      usersService: container.usersService,
+      requireAuth,
+    }),
+  )
+  app.register(
+    resumesRoutes({
+      resumesService: container.resumesService,
       usersService: container.usersService,
       requireAuth,
     }),

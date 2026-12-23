@@ -10,8 +10,15 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { aiErrorMessage, keyHintMessage, PRICING_PAGES, PROVIDER_LABELS } from '../ai-format'
-import { useAiConnections, useAiModels, useConnectAi, useRemoveAi, useSetAiModel } from '../api'
+import {
+  aiErrorMessage,
+  formatPriceInput,
+  keyHintMessage,
+  PRICING_PAGES,
+  PROVIDER_LABELS,
+  parsePrice,
+} from '../ai-format'
+import { useAiConnections, useAiModels, useConnectAi, useRemoveAi, useUpdateAi } from '../api'
 
 const PROVIDER: AiProvider = 'openai'
 const KEYS_PAGE = 'https://platform.openai.com/api-keys'
@@ -175,7 +182,7 @@ function ConnectedDetails({
   onReplace: () => void
 }) {
   const models = useAiModels(PROVIDER, true)
-  const setModel = useSetAiModel(PROVIDER)
+  const setModel = useUpdateAi(PROVIDER)
   const remove = useRemoveAi(PROVIDER)
   const [confirmingRemove, setConfirmingRemove] = useState(false)
   const error = models.error ?? setModel.error ?? remove.error
@@ -198,7 +205,7 @@ function ConnectedDetails({
             id="ai-model"
             value={connection.model ?? ''}
             disabled={setModel.isPending || !models.data}
-            onChange={(event) => setModel.mutate(event.target.value)}
+            onChange={(event) => setModel.mutate({ model: event.target.value })}
             aria-describedby="ai-model-hint"
             className={cn(
               'h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30',
@@ -230,6 +237,11 @@ function ConnectedDetails({
         </p>
       </div>
 
+      {connection.model ? (
+        // Keyed by model: each model has its own prices (a new one starts empty).
+        <PricesForm key={connection.model} connection={connection} />
+      ) : null}
+
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant={confirmingRemove ? 'destructive' : 'ghost'}
@@ -244,5 +256,74 @@ function ConnectedDetails({
         </Button>
       </div>
     </div>
+  )
+}
+
+/**
+ * The chosen model's prices, typed by the user from the platform's pricing page (the APIs don't
+ * return them). With both, each resume shows what it cost.
+ */
+function PricesForm({ connection }: { connection: AiConnection }) {
+  const update = useUpdateAi(PROVIDER)
+  const [input, setInput] = useState(formatPriceInput(connection.inputPrice))
+  const [output, setOutput] = useState(formatPriceInput(connection.outputPrice))
+  const inputPrice = parsePrice(input)
+  const outputPrice = parsePrice(output)
+  const invalid = 'Use só números, como 0,10.'
+  const unchanged = inputPrice === connection.inputPrice && outputPrice === connection.outputPrice
+
+  return (
+    <form
+      className="grid gap-3 rounded-lg bg-muted/40 p-3"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (inputPrice === undefined || outputPrice === undefined) return
+        update.mutate({ inputPrice, outputPrice })
+      }}
+    >
+      <div className="grid gap-1">
+        <p className="font-medium text-sm">Preço do {connection.model}</p>
+        <p className="text-pretty text-muted-foreground text-sm">
+          Em dólares por 1 milhão de tokens, como aparece na página de preços. Com os dois, cada
+          currículo mostra quanto custou.
+        </p>
+      </div>
+      {update.isError ? <FormMessage error={aiErrorMessage(update.error)} /> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField
+          name="inputPrice"
+          label="Entrada (input)"
+          inputMode="decimal"
+          placeholder="0,10"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          errors={inputPrice === undefined ? [invalid] : undefined}
+        />
+        <FormField
+          name="outputPrice"
+          label="Saída (output)"
+          inputMode="decimal"
+          placeholder="0,50"
+          value={output}
+          onChange={(event) => setOutput(event.target.value)}
+          errors={outputPrice === undefined ? [invalid] : undefined}
+        />
+      </div>
+      <div className="flex items-center justify-end gap-3">
+        {unchanged && connection.inputPrice !== null && connection.outputPrice !== null ? (
+          <span className="text-muted-foreground text-sm">Preços salvos</span>
+        ) : null}
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={
+            update.isPending || unchanged || inputPrice === undefined || outputPrice === undefined
+          }
+        >
+          {update.isPending ? 'Salvando…' : 'Salvar preços'}
+        </Button>
+      </div>
+    </form>
   )
 }

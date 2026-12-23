@@ -6,6 +6,7 @@ import {
   aiConnectionSchema,
   aiConnectionsResponseSchema,
   aiConnectionWithModelsSchema,
+  type UpdateAiConnectionInput,
 } from '@rumo/contracts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -74,13 +75,14 @@ export function useConnectAi(provider: AiProvider) {
   })
 }
 
-export function useSetAiModel(provider: AiProvider) {
+/** Changes the model and/or its prices (a new model starts without prices). */
+export function useUpdateAi(provider: AiProvider) {
   const setConnection = useSetConnection()
   return useMutation({
-    mutationFn: (model: string) =>
+    mutationFn: (input: UpdateAiConnectionInput) =>
       authedApiFetch(`/ai/connections/${provider}`, aiConnectionSchema, {
         method: 'PATCH',
-        ...json({ model }),
+        ...json(input),
       }),
     onSuccess: setConnection,
   })

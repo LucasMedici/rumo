@@ -80,3 +80,37 @@ describe('http client', () => {
     await expect(client.getJson('https://api.example.com')).rejects.toThrow('Invalid JSON')
   })
 })
+
+describe('http client postJson', () => {
+  it('sends the JSON body and returns the parsed response', async () => {
+    const { client, fetch } = setup([json({ id: 'resp_1' })])
+
+    await expect(
+      client.postJson('https://api.example.com/v1/responses', { model: 'm' }, { timeoutMs: 1 }),
+    ).resolves.toEqual({ id: 'resp_1' })
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe('{"model":"m"}')
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json')
+  })
+
+  it('never retries (a paid call may have run) and keeps the error body', async () => {
+    const { client, fetch } = setup([json({ error: { code: 'insufficient_quota' } }, 429)])
+
+    const error = await client
+      .postJson('https://api.example.com/v1/responses', {})
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(HttpError)
+    expect(error).toMatchObject({ status: 429, body: { error: { code: 'insufficient_quota' } } })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry network errors either', async () => {
+    const { client, fetch } = setup([new TypeError('fetch failed'), json({})])
+
+    await expect(client.postJson('https://api.example.com/x', {})).rejects.toMatchObject({
+      status: null,
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})

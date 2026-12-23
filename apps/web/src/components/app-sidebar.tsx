@@ -42,15 +42,13 @@ const NAV = [
   { href: '/discover', label: 'Descobrir', icon: Telescope },
   { href: '/jobs', label: 'Minhas vagas', icon: Briefcase },
   { href: '/searches', label: 'Filtros de busca', icon: Search },
+  { href: '/resumes', label: 'Currículos', icon: FileText },
   { href: '/profile', label: 'Perfil', icon: UserRound },
   { href: '/settings', label: 'Configurações', icon: Settings },
 ]
 
 /** Modules on the roadmap, shown so the hub structure is visible (not clickable yet). */
-const UPCOMING = [
-  { label: 'Currículos', icon: FileText },
-  { label: 'Entrevistas', icon: Mic },
-]
+const UPCOMING = [{ label: 'Entrevistas', icon: Mic }]
 
 export function AppSidebar() {
   return (

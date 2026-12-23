@@ -28,3 +28,31 @@ export class AiModelUnavailableError extends AppError {
     super(`The model ${model} is not available for this key`, 400, 'AI_MODEL_UNAVAILABLE')
   }
 }
+
+/** The user has no AI key connected. */
+export class AiNotConnectedError extends AppError {
+  constructor() {
+    super('Connect an AI API key in Settings first', 409, 'AI_NOT_CONNECTED')
+  }
+}
+
+/** The key is connected but no model was chosen (Rumo never picks one). */
+export class AiModelNotSelectedError extends AppError {
+  constructor() {
+    super('Choose a model for the resumes in Settings first', 409, 'AI_MODEL_NOT_SELECTED')
+  }
+}
+
+/** The platform account has no credits left. */
+export class AiQuotaExceededError extends AppError {
+  constructor(platform: string) {
+    super(`The ${platform} account has no credits left`, 402, 'AI_QUOTA_EXCEEDED')
+  }
+}
+
+/** The platform answered, but not with what was asked (cut short, refused or malformed). */
+export class AiInvalidOutputError extends AppError {
+  constructor(reason: string) {
+    super(`The AI answer could not be used: ${reason}`, 502, 'AI_INVALID_OUTPUT')
+  }
+}

@@ -16,7 +16,7 @@ import type { AiConnectionsService } from './ai-connections.service.js'
 type Deps = {
   aiConnectionsService: Pick<
     AiConnectionsService,
-    'list' | 'connect' | 'models' | 'setModel' | 'remove'
+    'list' | 'connect' | 'models' | 'update' | 'remove'
   >
   usersService: Pick<UsersService, 'syncFromIdentity'>
   requireAuth: preValidationAsyncHookHandler
@@ -76,11 +76,7 @@ export const aiRoutes =
         },
       },
       async (request) =>
-        aiConnectionsService.setModel(
-          getAuth(request).userId,
-          request.params.provider,
-          request.body.model,
-        ),
+        aiConnectionsService.update(getAuth(request).userId, request.params.provider, request.body),
     )
 
     app.delete(

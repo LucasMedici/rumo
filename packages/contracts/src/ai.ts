@@ -19,15 +19,29 @@ export const saveAiConnectionSchema = z.object({
 })
 export type SaveAiConnectionInput = z.infer<typeof saveAiConnectionSchema>
 
-/** PATCH /ai/connections/:provider — the model used for the resumes. */
-export const updateAiConnectionSchema = z.object({ model: z.string().trim().min(1).max(100) })
+/** US$ per 1 million tokens, typed by the user from the platform's pricing page. */
+const priceSchema = z.number().min(0).max(1_000)
+
+/**
+ * PATCH /ai/connections/:provider — the model used for the resumes and its prices (only the
+ * fields sent change; a new model clears the prices unless they come with it).
+ */
+export const updateAiConnectionSchema = z
+  .object({
+    model: z.string().trim().min(1).max(100).optional(),
+    inputPrice: priceSchema.nullable().optional(),
+    outputPrice: priceSchema.nullable().optional(),
+  })
+  .refine((input) => Object.values(input).some((value) => value !== undefined), {
+    message: 'Nothing to update',
+  })
 export type UpdateAiConnectionInput = z.infer<typeof updateAiConnectionSchema>
 
 /**
  * A model the key can use. No "recommended"/"cheapest" labels: the platforms don't publish prices
  * through their APIs and names don't tell them (OpenAI moved from "mini/nano" to tiers like Luna
- * and Astra), so labels guessed from names were wrong. The real cost of each resume is shown from
- * the tokens the platform reports.
+ * and Astra), so labels guessed from names were wrong. The real cost of each resume comes from
+ * the tokens the platform reports and the prices the user types.
  */
 export const aiModelSchema = z.object({ id: z.string() })
 export type AiModel = z.infer<typeof aiModelSchema>
@@ -40,6 +54,12 @@ export const aiConnectionSchema = z.object({
   model: z.string().nullable(),
   /** Last time the platform accepted the key. */
   verifiedAt: z.iso.datetime(),
+  /**
+   * The model's prices in US$ per 1 million tokens (input/output), typed by the user: the APIs
+   * don't return prices. With both, each resume shows what it cost.
+   */
+  inputPrice: z.number().nullable(),
+  outputPrice: z.number().nullable(),
 })
 export type AiConnection = z.infer<typeof aiConnectionSchema>
 

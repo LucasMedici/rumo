@@ -139,6 +139,7 @@ function setup(
       retention: { maxPostingAgeDays: 30, unseenDays: 30, maxAgeDays: 60 },
     }),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    closeRetryDelaysMs: [0, 0],
   })
   const runUpdates = () =>
     prisma.ingestionRun.update.mock.calls.map(
@@ -432,6 +433,55 @@ describe('IngestionRunner.executeBatch', () => {
       where: { id: 'batch-1' },
       data: { finishedAt: expect.any(Date) },
     })
+  })
+})
+
+describe('IngestionRunner: database failures', () => {
+  const batch = {
+    id: 'batch-1',
+    searches: [search('both', {}, ['first', 'second'])],
+    runs: [
+      { id: 'run-1', sourceKey: 'first' },
+      { id: 'run-2', sourceKey: 'second' },
+    ],
+  }
+  const closedRuns = (reason: string) => ({
+    where: { batchId: 'batch-1', status: 'running' },
+    data: { status: 'failed', finishedAt: expect.any(Date), stage: null, error: reason },
+  })
+
+  it('goes on to the next source and closes the batch when an outcome cannot be saved', async () => {
+    const first = fakeAdapter([], { key: 'first' })
+    const second = fakeAdapter([posting('2', { title: 'Job B' })], { key: 'second' })
+    const { runner, prisma, links } = setup([first, second])
+    prisma.ingestionRun.update.mockImplementation(async (args: unknown) => {
+      const { where, data } = args as { where: { id: string }; data: { finishedAt?: Date } }
+      if (where.id === 'run-1' && data.finishedAt) throw new Error('database down')
+      return {}
+    })
+
+    await runner.executeBatch(batch)
+
+    expect(links()).toEqual([{ searchId: 'both', jobId: 'job-1' }])
+    expect(prisma.ingestionRun.updateMany).toHaveBeenCalledWith(
+      closedRuns('The result of this source could not be saved'),
+    )
+    expect(prisma.searchBatch.update).toHaveBeenCalledOnce()
+  })
+
+  it('tries again to close the batch, and gives up without throwing', async () => {
+    const { runner, prisma } = setup([])
+    prisma.searchBatch.update.mockRejectedValueOnce(new Error('database down'))
+    await runner.failBatch('batch-1', new Error('could not read the blocked companies'))
+    expect(prisma.searchBatch.update).toHaveBeenCalledTimes(2)
+    expect(prisma.ingestionRun.updateMany).toHaveBeenLastCalledWith(
+      closedRuns('could not read the blocked companies'),
+    )
+
+    prisma.searchBatch.update.mockClear()
+    prisma.searchBatch.update.mockRejectedValue(new Error('database down'))
+    await expect(runner.failBatch('batch-1', new Error('x'))).resolves.toBeUndefined()
+    expect(prisma.searchBatch.update).toHaveBeenCalledTimes(3)
   })
 })
 

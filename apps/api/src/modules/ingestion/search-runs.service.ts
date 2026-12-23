@@ -33,7 +33,7 @@ export class SearchRunsService {
       prisma: Prisma
       registry: SourceRegistry
       searches: Pick<SearchesService, 'findRunnable' | 'markRun'>
-      runner: Pick<IngestionRunner, 'executeBatch'>
+      runner: Pick<IngestionRunner, 'executeBatch' | 'failBatch'>
       /** Companies the user never wants to see: their postings are not stored. */
       profile?: Pick<ProfileService, 'blockedCompanies'>
       /** Finds new companies and resolves "all active companies" (company career sites). */
@@ -41,6 +41,7 @@ export class SearchRunsService {
       /** Cleans old data before each batch (the only moment the database grows). */
       retention?: Pick<RetentionService, 'purgeQuietly'>
       now?: () => Date
+      logger?: Pick<Console, 'error'>
     },
   ) {}
 
@@ -94,10 +95,16 @@ export class SearchRunsService {
       if (isUniqueViolation(error)) throw new ConflictError('A search is already running.')
       throw error
     }
-    await this.deps.searches.markRun(
-      searches.map((search) => search.id),
-      now,
-    )
+    try {
+      await this.deps.searches.markRun(
+        searches.map((search) => search.id),
+        now,
+      )
+    } catch (error) {
+      // Only the "last run" date shown in the searches: the batch is already open and must run.
+      const logger = this.deps.logger ?? console
+      logger.error({ err: error, batchId: batch.id }, 'could not save when the searches ran')
+    }
 
     const runs = batch.runs.filter((run) => run.status === 'running')
     if (runs.length > 0) {
@@ -147,12 +154,18 @@ export class SearchRunsService {
     return batch ? toBatch(batch) : null
   }
 
+  /** Never throws: nobody waits for it, and an unhandled rejection would stop the API. */
   private async runInBackground(userId: string, batch: BatchToRun): Promise<void> {
-    await this.deps.retention?.purgeQuietly() // never throws
-    await this.discoverCompanies(userId, batch)
-    const searches = await this.withActiveCompanies(userId, batch.searches)
-    const blockedCompanies = (await this.deps.profile?.blockedCompanies(userId)) ?? []
-    await this.deps.runner.executeBatch({ ...batch, searches, blockedCompanies }) // never throws
+    try {
+      await this.deps.retention?.purgeQuietly() // never throws
+      await this.discoverCompanies(userId, batch)
+      const searches = await this.withActiveCompanies(userId, batch.searches)
+      const blockedCompanies = (await this.deps.profile?.blockedCompanies(userId)) ?? []
+      await this.deps.runner.executeBatch({ ...batch, searches, blockedCompanies }) // never throws
+    } catch (error) {
+      // An open batch would block the user's next searches.
+      await this.deps.runner.failBatch(batch.id, error) // never throws
+    }
   }
 
   /**

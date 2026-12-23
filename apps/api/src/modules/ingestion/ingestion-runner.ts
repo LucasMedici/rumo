@@ -41,6 +41,11 @@ const CHUNK_SIZE = 50
 const PROGRESS_INTERVAL_MS = 1_000
 /** How many item errors are kept in the run's `error` summary. */
 const MAX_ERRORS_IN_SUMMARY = 5
+/**
+ * Waits before trying again to close a batch: an open one blocks the user's next searches until
+ * the API restarts, so a short database outage must not leave it behind.
+ */
+const CLOSE_RETRY_DELAYS_MS = [1_000, 5_000, 30_000]
 
 export const emptyStats = (): IngestionStats => ({
   fetched: 0,
@@ -69,6 +74,7 @@ export class IngestionRunner {
       /** Without it, postings of any age are ingested. */
       retention?: RetentionPolicy
       logger?: Logger
+      closeRetryDelaysMs?: number[]
     },
   ) {}
 
@@ -84,13 +90,37 @@ export class IngestionRunner {
       )
       await this.executeRun(run.id, run.sourceKey, searches, batch.blockedCompanies)
     }
-    try {
-      await this.deps.prisma.searchBatch.update({
-        where: { id: batch.id },
-        data: { finishedAt: new Date() },
-      })
-    } catch (error) {
-      this.logger.error({ err: error, batchId: batch.id }, 'could not close the search batch')
+    // Every run already has its outcome, unless writing it failed.
+    await this.closeBatch(batch.id, 'The result of this source could not be saved')
+  }
+
+  /** Closes a batch that failed before (or while) fetching its sources. Never throws. */
+  async failBatch(batchId: string, error: unknown): Promise<void> {
+    this.logger.error({ err: error, batchId }, 'search batch failed')
+    await this.closeBatch(batchId, describe(error))
+  }
+
+  /** Runs still open become failed (with `reason`) and the batch is finished. Never throws. */
+  private async closeBatch(batchId: string, reason: string): Promise<void> {
+    const { prisma, closeRetryDelaysMs = CLOSE_RETRY_DELAYS_MS } = this.deps
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const finishedAt = new Date()
+        await prisma.ingestionRun.updateMany({
+          where: { batchId, status: 'running' },
+          data: { status: 'failed', finishedAt, stage: null, error: reason },
+        })
+        await prisma.searchBatch.update({ where: { id: batchId }, data: { finishedAt } })
+        return
+      } catch (error) {
+        const delay = closeRetryDelaysMs[attempt]
+        if (delay === undefined) {
+          this.logger.error({ err: error, batchId }, 'could not close the search batch')
+          return
+        }
+        this.logger.warn({ err: error, batchId, delay }, 'closing the search batch again soon')
+        await new Promise((resolve) => setTimeout(resolve, delay))
+      }
     }
   }
 
@@ -157,17 +187,23 @@ export class IngestionRunner {
     const { stats, itemErrors } = state
     const everythingFailed = stats.failed > 0 && stats.failed === stats.fetched
     await progress.settle() // no late progress write after the final state
-    await prisma.ingestionRun.update({
-      where: { id: runId },
-      data: {
-        status: fatal || everythingFailed ? 'failed' : 'succeeded',
-        finishedAt: new Date(),
-        stage: null,
-        processed: stats.fetched,
-        stats,
-        error: fatal ?? (itemErrors.length > 0 ? `Failed items: ${itemErrors.join(' | ')}` : null),
-      },
-    })
+    try {
+      await prisma.ingestionRun.update({
+        where: { id: runId },
+        data: {
+          status: fatal || everythingFailed ? 'failed' : 'succeeded',
+          finishedAt: new Date(),
+          stage: null,
+          processed: stats.fetched,
+          stats,
+          error:
+            fatal ?? (itemErrors.length > 0 ? `Failed items: ${itemErrors.join(' | ')}` : null),
+        },
+      })
+    } catch (error) {
+      // The next sources still run; closing the batch closes this run too.
+      this.logger.error({ err: error, runId, sourceKey }, 'could not save the run outcome')
+    }
     return stats
   }
 

@@ -78,6 +78,15 @@ function setup({
     executeBatch: vi.fn(async () => {
       calls.push('execute')
     }),
+    failBatch: vi.fn(async (_batchId: string, _error: unknown) => {}),
+  }
+  const profile = { blockedCompanies: vi.fn(async () => [] as string[]) }
+  const companyBoards = {
+    activeBoardIds: vi.fn(async () => activeBoards),
+    discoverIfDue: vi.fn(async (_userId: string, report: (stage: string) => void) => {
+      report('Procurando empresas novas no Hacker News')
+      return 0
+    }),
   }
   const retention = {
     purgeQuietly: vi.fn(async () => {
@@ -95,16 +104,12 @@ function setup({
     searches: searchesService,
     runner,
     retention,
-    companyBoards: {
-      activeBoardIds: vi.fn(async () => activeBoards),
-      discoverIfDue: vi.fn(async (_userId: string, report: (stage: string) => void) => {
-        report('Procurando empresas novas no Hacker News')
-        return 0
-      }),
-    },
+    companyBoards,
+    profile,
     now: () => NOW,
+    logger: { error: vi.fn() },
   })
-  return { service, prisma, searchesService, runner, calls }
+  return { service, prisma, searchesService, runner, calls, profile, companyBoards }
 }
 
 describe('SearchRunsService.start', () => {
@@ -204,6 +209,38 @@ describe('SearchRunsService.start', () => {
 
     await expect(ctx.service.start(USER_ID, {})).rejects.toBeInstanceOf(ConflictError)
     expect(ctx.runner.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('closes the batch when the blocked companies cannot be read', async () => {
+    const ctx = setup()
+    const failure = new Error('database down')
+    ctx.profile.blockedCompanies.mockRejectedValueOnce(failure)
+
+    const batch = await ctx.service.start(USER_ID, {})
+    await vi.waitFor(() => expect(ctx.runner.failBatch).toHaveBeenCalledWith(batch.id, failure))
+
+    expect(ctx.runner.executeBatch).not.toHaveBeenCalled()
+  })
+
+  it('closes the batch when the active companies cannot be read', async () => {
+    const withAll: RunnableSearch = {
+      ...nodeSearch,
+      sources: [{ key: 'company-boards', options: { mode: 'all', boards: [] } }],
+    }
+    const ctx = setup({ searches: [withAll] })
+    const failure = new Error('database down')
+    ctx.companyBoards.activeBoardIds.mockRejectedValueOnce(failure)
+
+    const batch = await ctx.service.start(USER_ID, {})
+    await vi.waitFor(() => expect(ctx.runner.failBatch).toHaveBeenCalledWith(batch.id, failure))
+  })
+
+  it('still runs the batch when the "last run" date cannot be saved', async () => {
+    const ctx = setup()
+    ctx.searchesService.markRun.mockRejectedValueOnce(new Error('database down'))
+
+    await expect(ctx.service.start(USER_ID, {})).resolves.toMatchObject({ status: 'running' })
+    await vi.waitFor(() => expect(ctx.runner.executeBatch).toHaveBeenCalled())
   })
 
   it('returns null when the user never searched', async () => {

@@ -5,7 +5,7 @@ import type { RetentionService } from '../ingestion/retention.service.js'
 import { estimateRemainingJobs, storageLevel } from './domain/estimate.js'
 
 /** Rumo's tables that the cleanup shrinks (compacted after removing rows). */
-const COMPACTED_TABLES = ['raw_job_postings', 'feed_jobs', 'job_listings', 'jobs', 'companies']
+const COMPACTED_TABLES = ['raw_job_postings', 'search_jobs', 'job_listings', 'jobs', 'companies']
 
 /**
  * Database usage against the plan limit, and the manual "free up space" action.

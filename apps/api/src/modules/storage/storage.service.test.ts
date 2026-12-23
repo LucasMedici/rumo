@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type { Prisma } from '../../infra/prisma.js'
 import { ConflictError } from '../../shared/errors.js'
@@ -88,6 +89,21 @@ describe('StorageService.cleanup', () => {
       usedBytesAfter: 11 * MB,
     })
     expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith('VACUUM FULL rumo."raw_job_postings"')
+  })
+
+  it('only compacts tables that exist in the schema (the names go in raw SQL)', async () => {
+    const { service, prisma } = setup()
+    const schema = readFileSync(new URL('../../../prisma/schema.prisma', import.meta.url), 'utf8')
+    const models = schema.match(/^model \w+ \{[\s\S]*?^\}/gm) ?? []
+    const tables = models.map((model) => model.match(/@@map\("(\w+)"\)/)?.[1])
+
+    await service.cleanup()
+
+    const compacted = prisma.$executeRawUnsafe.mock.calls.map(
+      ([sql]) => sql.match(/^VACUUM FULL rumo\."(\w+)"$/)?.[1],
+    )
+    expect(compacted).toContain('search_jobs')
+    expect(compacted.filter((name) => !name || !tables.includes(name))).toEqual([])
   })
 
   it('skips the compaction when nothing was removed', async () => {

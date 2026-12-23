@@ -231,8 +231,11 @@ describe('assembleResume', () => {
     })
 
     expect(content.experiences[0]?.highlights).toEqual(['Cut API response time by 40% with Redis'])
-    // The experience the AI skipped keeps its own (empty) highlights.
-    expect(content.experiences[1]).toMatchObject({ title: 'Desenvolvedor Júnior', highlights: [] })
+    // The experience the AI skipped keeps the profile's text.
+    expect(content.experiences[1]).toMatchObject({
+      title: 'Desenvolvedor Júnior',
+      highlights: ['Manutenção de sistemas PHP.'],
+    })
     expect(content.projects).toEqual([])
   })
 
@@ -243,6 +246,45 @@ describe('assembleResume', () => {
     expect(content.summary).toBeNull()
     expect(content.experiences[0]?.highlights).toEqual(profile.experiences[1]?.highlights)
     expect(content.education[0]?.degree).toBe('Bacharelado')
+  })
+})
+
+describe('assembleResume: experiences the AI left without text', () => {
+  it('uses the highlights of the profile when the AI sends none, and says so', () => {
+    const { content, notes } = assemble({
+      ...goodAnswer,
+      notes: Array.from({ length: 9 }, (_, index) => `Nota ${index}`),
+      experiences: [{ id: CURRENT, title: 'Mid-level Backend Developer', highlights: [] }],
+    })
+
+    expect(content.experiences[0]?.highlights).toEqual(profile.experiences[1]?.highlights)
+    expect(content.experiences[1]?.highlights).toEqual(['Manutenção de sistemas PHP.'])
+    // The warnings come first and are never cut by the limit of AI notes.
+    expect(notes.slice(0, 2)).toEqual([
+      expect.stringContaining('"Desenvolvedor Back-end Pleno" (Empresa Atual)'),
+      expect.stringContaining('"Desenvolvedor Júnior" (Empresa Antiga)'),
+    ])
+    expect(notes).toHaveLength(2 + 6)
+  })
+
+  it('warns when the profile has nothing about the experience either', () => {
+    const empty: Profile = {
+      ...profile,
+      experiences: profile.experiences.map((entry) => ({
+        ...entry,
+        description: null,
+        highlights: [],
+      })),
+    }
+    const { content, notes } = assembleResume(
+      empty,
+      { ...goodAnswer, notes: [] },
+      { jobSkills: [], now: NOW },
+    )
+
+    expect(content.experiences.map((entry) => entry.highlights)).toEqual([[], []])
+    expect(notes).toHaveLength(2)
+    expect(notes[0]).toContain('ficou sem itens')
   })
 })
 

@@ -64,6 +64,8 @@ export function assembleResume(
   { jobSkills, now }: { jobSkills: string[]; now: Date },
 ): AssembledResume {
   const corrections: ResumeCorrection[] = []
+  /** What the user should know besides the AI's own notes (in Portuguese, like them). */
+  const warnings: string[] = []
   const years = yearsOfExperience(profile, now)
 
   /** Keeps `rewritten`, or records why not and falls back to `original`. */
@@ -184,6 +186,18 @@ export function assembleResume(
       if (highlights.length === MAX_HIGHLIGHTS) break
     }
 
+    // The AI wrote nothing usable for this experience: the profile's own text, never an empty job.
+    if (highlights.length === 0) {
+      const own = experience.highlights.length > 0 ? experience.highlights : sources
+      highlights.push(...own.slice(0, MAX_HIGHLIGHTS))
+      const where = `"${experience.title}" (${experience.company})`
+      warnings.push(
+        own.length > 0
+          ? `A IA não escreveu itens para ${where}: entrou o texto do seu Perfil, como está lá.`
+          : `${where} ficou sem itens: conte no Perfil o que você fez nessa experiência.`,
+      )
+    }
+
     return {
       title,
       company: experience.company,
@@ -191,8 +205,7 @@ export function assembleResume(
       workMode: experience.workMode,
       startDate: experience.startDate,
       endDate: experience.endDate,
-      // The AI skipped this experience: its own highlights, untouched.
-      highlights: answer ? highlights : experience.highlights.slice(0, MAX_HIGHLIGHTS),
+      highlights,
     }
   })
 
@@ -275,10 +288,13 @@ export function assembleResume(
       })),
       languages,
     },
-    notes: ai.notes
-      .map((note) => clean(note, 400))
-      .filter(Boolean)
-      .slice(0, MAX_NOTES),
+    notes: [
+      ...warnings,
+      ...ai.notes
+        .map((note) => clean(note, 400))
+        .filter(Boolean)
+        .slice(0, MAX_NOTES),
+    ],
     corrections,
   }
 }

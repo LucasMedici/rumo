@@ -54,8 +54,9 @@ export function JobResumeSection({ job }: { job: JobDetail }) {
                   Currículo para esta vaga
                 </h2>
                 <p className="text-pretty text-muted-foreground text-sm">
-                  A IA escolhe e reescreve o que está no seu Perfil, sem inventar nada. A vaga
-                  parece estar em {RESUME_LANGUAGE_LABELS[detected].toLowerCase()}.
+                  A IA escolhe e reescreve o que está no seu Perfil, e o Rumo confere números,
+                  tecnologias e senioridade. Leia antes de enviar. A vaga parece estar em{' '}
+                  {RESUME_LANGUAGE_LABELS[detected].toLowerCase()}.
                 </p>
               </div>
             </div>

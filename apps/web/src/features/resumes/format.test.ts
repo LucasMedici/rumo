@@ -37,6 +37,7 @@ describe('corrections and errors', () => {
     expect(correctionReason({ ...base, reason: 'number', term: '70%' })).toContain('70%')
     expect(correctionReason({ ...base, reason: 'technology', term: 'Kafka' })).toContain('Kafka')
     expect(correctionReason({ ...base, reason: 'seniority', term: 'senior' })).toContain('sênior')
+    expect(correctionReason({ ...base, reason: 'internship', term: 'x' })).toContain('estágio')
   })
 
   it('explains that a resume for the job is already being generated', () => {

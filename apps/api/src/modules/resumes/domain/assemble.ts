@@ -1,8 +1,9 @@
-import type { Profile, ResumeContent, ResumeCorrection } from '@rumo/contracts'
+import type { Profile, ResumeContent, ResumeCorrection, ResumeLanguage } from '@rumo/contracts'
 import { z } from 'zod'
 import {
   findInvention,
   numberSet,
+  practicedTechnologies,
   seniorityChange,
   seniorityInvention,
   senioritySet,
@@ -10,6 +11,12 @@ import {
   type Violation,
 } from './facts.js'
 import { experienceSources, sortExperiences, yearsOfExperience } from './sources.js'
+import {
+  type Translation,
+  translateDegree,
+  translateField,
+  translateSpokenLanguage,
+} from './translations.js'
 
 /**
  * The AI's answer, read leniently: a missing or malformed part is treated as empty (and the
@@ -28,8 +35,6 @@ export const aiResumeSchema = z.object({
     )
     .catch([]),
   projects: z.array(z.object({ id: z.string(), description: z.string() })).catch([]),
-  education: z.array(z.object({ id: z.string(), degree: z.string(), field: z.string() })).catch([]),
-  languages: z.array(z.object({ id: z.string(), language: z.string() })).catch([]),
   notes: z.array(z.string()).catch([]),
 })
 export type AiResume = z.infer<typeof aiResumeSchema>
@@ -54,14 +59,15 @@ const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((item) 
 
 /**
  * Builds the resume from the profile and the AI's answer. Facts (companies, dates, schools,
- * certificates, contacts) come from the profile; the AI's text is kept only when every number,
- * technology and seniority in it is in the profile text it rewrites. Otherwise the profile's
- * text goes in its place and a correction tells the user what was discarded.
+ * degrees, languages, certificates, contacts) come from the profile; the AI's text is kept only
+ * when every number, technology and seniority in it is in the profile text it rewrites.
+ * Otherwise the profile's text goes in its place and a correction tells the user what was
+ * discarded.
  */
 export function assembleResume(
   profile: Profile,
   ai: AiResume,
-  { jobSkills, now }: { jobSkills: string[]; now: Date },
+  { language, jobSkills, now }: { language: ResumeLanguage; jobSkills: string[]; now: Date },
 ): AssembledResume {
   const corrections: ResumeCorrection[] = []
   /** What the user should know besides the AI's own notes (in Portuguese, like them). */
@@ -82,7 +88,7 @@ export function assembleResume(
 
   // Technologies the user may claim in general texts: the ones they have experience with, the
   // ones used in their jobs, and the ones in their projects and texts, except those they marked
-  // as "learning" or "want to learn" ("Atualmente estudando Kafka" is not experience).
+  // as "learning" or "want to learn" or only say they study ("Estudando Kafka" is not experience).
   const usedAtWork = new Set<string>(profile.experiences.flatMap((entry) => entry.skills))
   const studying = new Set<string>(
     profile.skills
@@ -94,7 +100,7 @@ export function assembleResume(
     ...usedAtWork,
     ...[
       ...profile.projects.flatMap((entry) => entry.skills),
-      ...technologySet(profile.headline, profile.about),
+      ...practicedTechnologies(profile.headline, profile.about),
     ].filter((skill) => !studying.has(skill)),
   ])
 
@@ -223,51 +229,42 @@ export function assembleResume(
           'project',
           text,
           original,
-          findInvention(text, {
-            numbers: numberSet(original),
-            technologies: new Set([...project.skills, ...technologySet(original)]),
-          }),
+          seniorityInvention(text, senioritySet([], [project.name, original])) ??
+            findInvention(text, {
+              numbers: numberSet(original),
+              technologies: new Set([...project.skills, ...technologySet(original)]),
+            }),
         )
       : original
     return [{ name: project.name, description, url: project.url }]
   })
 
-  // Education: every item, degree and field translated (no numbers or technologies added).
-  const aiEducation = byId(ai.education)
-  const translated = (
-    section: 'education' | 'language',
-    rewritten: string | undefined,
-    original: string | null,
+  // Education and languages: the profile's own, translated by table (never by the AI).
+  const untranslated: string[] = []
+  const inResumeLanguage = (
+    translate: (text: string, language: ResumeLanguage) => Translation,
+    original: string,
   ) => {
-    const text = rewritten ? clean(rewritten, 100) : ''
-    if (!original || !text) return original
-    return checked(
-      section,
-      text,
-      original,
-      findInvention(text, {
-        numbers: numberSet(original),
-        technologies: technologySet(original),
-      }),
-    )
+    const { text, known } = translate(original, language)
+    // The profile is written in Portuguese: only an English resume can end up mixing languages.
+    if (!known && language === 'en') untranslated.push(original)
+    return text
   }
-  const education = profile.education.map((entry) => {
-    const answer = aiEducation.get(entry.id)
-    return {
-      institution: entry.institution,
-      degree: translated('education', answer?.degree, entry.degree),
-      field: translated('education', answer?.field, entry.field),
-      startDate: entry.startDate,
-      endDate: entry.endDate,
-    }
-  })
-
-  const aiLanguages = byId(ai.languages)
+  const education = profile.education.map((entry) => ({
+    institution: entry.institution,
+    degree: entry.degree && inResumeLanguage(translateDegree, entry.degree),
+    field: entry.field && inResumeLanguage(translateField, entry.field),
+    startDate: entry.startDate,
+    endDate: entry.endDate,
+  }))
   const languages = profile.languages.map((entry) => ({
-    language:
-      translated('language', aiLanguages.get(entry.id)?.language, entry.language) ?? entry.language,
+    language: inResumeLanguage(translateSpokenLanguage, entry.language),
     level: entry.level,
   }))
+  if (untranslated.length > 0) {
+    const terms = [...new Set(untranslated)].map((text) => `"${text}"`).join(', ')
+    warnings.push(`O Rumo não tem tradução para ${terms}: foi como está no seu Perfil.`)
+  }
 
   return {
     content: {

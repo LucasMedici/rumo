@@ -132,6 +132,7 @@ export class ResumesService {
     if (!answer.success) throw new AiInvalidOutputError('unexpected shape')
 
     const { content, notes, corrections } = assembleResume(profile, answer.data, {
+      language: input.language,
       jobSkills: job.skills,
       now,
     })

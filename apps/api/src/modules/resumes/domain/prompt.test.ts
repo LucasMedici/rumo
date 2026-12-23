@@ -67,6 +67,12 @@ describe('resume prompt', () => {
     expect(resumeInstructions('pt')).toContain('in Brazilian Portuguese')
   })
 
+  it('does not ask the AI for degrees and languages (they come from the profile)', () => {
+    const { properties } = RESUME_JSON_SCHEMA.schema
+    expect(properties).not.toHaveProperty('education')
+    expect(properties).not.toHaveProperty('languages')
+  })
+
   it('asks for bullets that do not repeat each other', () => {
     expect(resumeInstructions('pt')).toContain('Each bullet must say something the other bullets')
   })
@@ -80,7 +86,7 @@ describe('resume prompt', () => {
       for (const value of Object.values(record)) walk(value)
     }
     walk(RESUME_JSON_SCHEMA.schema)
-    expect(objects.length).toBeGreaterThan(5)
+    expect(objects).toHaveLength(4)
     for (const object of objects) {
       expect(object.additionalProperties).toBe(false)
       expect(object.required).toEqual(Object.keys(object.properties as object))

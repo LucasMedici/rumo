@@ -47,7 +47,7 @@ export function AboutSection({ profile }: { profile: Profile }) {
           setEditing(next)
         }}
         title="Sobre"
-        description="Os currículos adaptam este texto para cada vaga, sem inventar nada."
+        description="Os currículos adaptam este texto para cada vaga."
         onSubmit={submit}
         pending={pending}
         error={error}

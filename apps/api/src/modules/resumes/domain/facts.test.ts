@@ -3,6 +3,7 @@ import {
   findInvention,
   numberSet,
   numbersIn,
+  practicedTechnologies,
   seniorityChange,
   seniorityClaims,
   seniorityInvention,
@@ -11,17 +12,24 @@ import {
 } from './facts.js'
 
 describe('numbersIn', () => {
-  it('compares numbers by their digits, whatever the separators', () => {
-    expect(numbersIn('1.000 pedidos, 1,000 orders, 1,5 s, 40%').map((n) => n.digits)).toEqual([
+  const values = (text: string) => numbersIn(text).map((n) => n.value)
+
+  it('compares numbers by their value, whatever the separators', () => {
+    expect(values('1.000 pedidos, 1,000 orders, 1,5 s, 1.5 s, 40%')).toEqual([
       '1000',
       '1000',
-      '15',
+      '1.5',
+      '1.5',
       '40',
     ])
+    expect(values('1.200.000 e 1,200,000')).toEqual(['1200000', '1200000'])
+    expect(values('R$ 1.200,50 = 1,200.50')).toEqual(['1200.50', '1200.50'])
+    expect(values('0,125 = 0.125')).toEqual(['0.125', '0.125'])
   })
 
-  it('ignores leading zeros', () => {
-    expect(numbersIn('05 squads').map((n) => n.digits)).toEqual(['5'])
+  it('ignores leading zeros and keeps versions and dates whole', () => {
+    expect(values('05 squads')).toEqual(['5'])
+    expect(values('1.2.3 em 12.05.2024')).toEqual(['1.2.3', '12.05.2024'])
   })
 })
 
@@ -40,6 +48,12 @@ describe('findInvention', () => {
       reason: 'number',
       term: '60',
     })
+  })
+
+  it('catches a decimal that lost its separator', () => {
+    const errorRate = { numbers: numberSet('Erros em 1,5%'), technologies: new Set<string>() }
+    expect(findInvention('Errors at 1.5%', errorRate)).toBeNull()
+    expect(findInvention('Errors at 15%', errorRate)).toEqual({ reason: 'number', term: '15' })
   })
 
   it('catches abbreviated numbers too (the rule is to keep them as written)', () => {
@@ -74,6 +88,42 @@ describe('seniorityChange', () => {
       reason: 'seniority',
       term: 'lead',
     })
+  })
+})
+
+describe('internships', () => {
+  it('a title keeps saying it was an internship', () => {
+    const original = 'Estagiário de Desenvolvimento'
+    expect(seniorityChange(original, 'Software Development Intern')).toBeNull()
+    expect(seniorityChange(original, 'Software Developer')).toEqual({
+      reason: 'internship',
+      term: original,
+    })
+    expect(seniorityChange(original, 'Junior Developer')).toMatchObject({ reason: 'seniority' })
+  })
+
+  it('a text about an internship does not claim a junior job', () => {
+    const intern = senioritySet(['Estagiário de Desenvolvimento'])
+    expect(seniorityInvention('As a junior developer, wrote tests.', intern)).toMatchObject({
+      term: 'junior',
+    })
+    expect(seniorityInvention('As an intern, wrote tests.', intern)).toBeNull()
+  })
+})
+
+describe('practicedTechnologies', () => {
+  it('leaves out what is only being studied', () => {
+    expect(practicedTechnologies('Trabalho com Node.js. Estudando Kafka.')).toEqual(
+      new Set(['nodejs']),
+    )
+    expect(practicedTechnologies('Backend · Node.js · Learning Kafka')).toEqual(new Set(['nodejs']))
+    expect(practicedTechnologies('Tenho interesse em Kafka', null)).toEqual(new Set())
+  })
+
+  it('counts a technology that is also used', () => {
+    expect(practicedTechnologies('Uso Kafka há 3 anos.\nEstudando Kafka Streams.')).toEqual(
+      new Set(['kafka']),
+    )
   })
 })
 

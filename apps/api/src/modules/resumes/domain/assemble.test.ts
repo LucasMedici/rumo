@@ -115,13 +115,11 @@ const goodAnswer: AiResume = {
     },
   ],
   projects: [{ id: PROJECT, description: 'Job aggregator built with Node.js' }],
-  education: [{ id: SCHOOL, degree: "Bachelor's degree", field: 'Computer Science' }],
-  languages: [{ id: ENGLISH, language: 'English' }],
   notes: ['Destaquei a integração de pagamentos porque a vaga é de fintech.'],
 }
 
 const assemble = (answer: AiResume, jobSkills: string[] = []) =>
-  assembleResume(profile, answer, { jobSkills, now: NOW })
+  assembleResume(profile, answer, { language: 'en', jobSkills, now: NOW })
 
 describe('assembleResume', () => {
   it('keeps a faithful answer and copies the facts from the profile', () => {
@@ -245,7 +243,86 @@ describe('assembleResume', () => {
     expect(content.headline).toBe('Desenvolvedor Back-end Pleno · Node.js e TypeScript')
     expect(content.summary).toBeNull()
     expect(content.experiences[0]?.highlights).toEqual(profile.experiences[1]?.highlights)
-    expect(content.education[0]?.degree).toBe('Bacharelado')
+    expect(content.education[0]?.degree).toBe("Bachelor's degree")
+  })
+})
+
+describe('assembleResume: facts the AI may not touch', () => {
+  it('takes degree, field and language from the profile, whatever the AI answers', () => {
+    const answer = aiResumeSchema.parse({
+      ...goodAnswer,
+      education: [{ id: SCHOOL, degree: "Master's degree", field: 'Artificial Intelligence' }],
+      languages: [{ id: ENGLISH, language: 'German' }],
+    })
+    const { content } = assemble(answer)
+
+    expect(content.education[0]).toMatchObject({
+      degree: "Bachelor's degree",
+      field: 'Computer Science',
+    })
+    expect(content.languages).toEqual([{ language: 'English', level: 'advanced' }])
+  })
+
+  it('keeps the profile wording in Portuguese, and warns about what it cannot translate', () => {
+    const other: Profile = {
+      ...profile,
+      education: profile.education.map((entry) => ({ ...entry, field: 'Oceanografia' })),
+    }
+    const inPortuguese = assembleResume(other, goodAnswer, {
+      language: 'pt',
+      jobSkills: [],
+      now: NOW,
+    })
+    expect(inPortuguese.content.education[0]).toMatchObject({
+      degree: 'Bacharelado',
+      field: 'Oceanografia',
+    })
+    expect(inPortuguese.content.languages[0]?.language).toBe('Inglês')
+    expect(inPortuguese.notes).toEqual(goodAnswer.notes)
+
+    const inEnglish = assembleResume(other, goodAnswer, {
+      language: 'en',
+      jobSkills: [],
+      now: NOW,
+    })
+    expect(inEnglish.content.education[0]?.field).toBe('Oceanografia')
+    expect(inEnglish.notes[0]).toContain('"Oceanografia"')
+  })
+
+  it('does not turn an internship into a job', () => {
+    const intern: Profile = {
+      ...profile,
+      experiences: profile.experiences.map((entry) =>
+        entry.id === OLD ? { ...entry, title: 'Estagiário de Desenvolvimento' } : entry,
+      ),
+    }
+    const { content, corrections } = assembleResume(
+      intern,
+      {
+        ...goodAnswer,
+        experiences: goodAnswer.experiences.map((entry) =>
+          entry.id === OLD ? { ...entry, title: 'Software Developer' } : entry,
+        ),
+      },
+      { language: 'en', jobSkills: [], now: NOW },
+    )
+
+    expect(content.experiences[1]?.title).toBe('Estagiário de Desenvolvimento')
+    expect(corrections).toEqual([
+      expect.objectContaining({ section: 'experience', reason: 'internship' }),
+    ])
+  })
+
+  it('puts the project description back when it claims a seniority', () => {
+    const { content, corrections } = assemble({
+      ...goodAnswer,
+      projects: [{ id: PROJECT, description: 'Senior tech lead of a Node.js job aggregator' }],
+    })
+
+    expect(content.projects[0]?.description).toBe('Agregador de vagas em Node.js')
+    expect(corrections).toEqual([
+      expect.objectContaining({ section: 'project', reason: 'seniority', term: 'senior' }),
+    ])
   })
 })
 
@@ -279,7 +356,7 @@ describe('assembleResume: experiences the AI left without text', () => {
     const { content, notes } = assembleResume(
       empty,
       { ...goodAnswer, notes: [] },
-      { jobSkills: [], now: NOW },
+      { language: 'en', jobSkills: [], now: NOW },
     )
 
     expect(content.experiences.map((entry) => entry.highlights)).toEqual([[], []])
@@ -341,7 +418,20 @@ describe('assembleResume: technologies the user is only studying', () => {
     const { content, corrections } = assembleResume(
       studying,
       { ...goodAnswer, summary: 'Experienced in Kafka and Node.js. Builds Node.js APIs.' },
-      { jobSkills: [], now: NOW },
+      { language: 'en', jobSkills: [], now: NOW },
+    )
+
+    expect(content.summary).toBe('Builds Node.js APIs.')
+    expect(corrections).toEqual([
+      expect.objectContaining({ section: 'summary', reason: 'technology', term: 'Kafka' }),
+    ])
+  })
+
+  it('never claims them when only the about text mentions them (not in the skills)', () => {
+    const { content, corrections } = assembleResume(
+      { ...studying, skills: [{ skill: 'nodejs', level: 'experienced' }] },
+      { ...goodAnswer, summary: 'Builds Node.js APIs. Experienced with Kafka.' },
+      { language: 'en', jobSkills: [], now: NOW },
     )
 
     expect(content.summary).toBe('Builds Node.js APIs.')
@@ -360,7 +450,7 @@ describe('assembleResume: technologies the user is only studying', () => {
     const { content, corrections } = assembleResume(
       usedAtWork,
       { ...goodAnswer, summary: 'Builds Node.js APIs with Kafka.' },
-      { jobSkills: [], now: NOW },
+      { language: 'en', jobSkills: [], now: NOW },
     )
 
     expect(content.summary).toBe('Builds Node.js APIs with Kafka.')

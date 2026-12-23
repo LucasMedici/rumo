@@ -7,20 +7,42 @@ import { extractSkills } from '../../jobs/domain/skills.js'
 
 const NUMBER = /\d+(?:[.,]\d+)*/g
 
+/** "1", "200" and "000" of "1.200.000": thousands written in groups. */
+const isGrouped = (parts: string[]) =>
+  /^[1-9]\d{0,2}$/.test(parts[0] ?? '') && parts.slice(1).every((part) => part.length === 3)
+
 /**
- * The numbers in a text, compared by their digits only: "1.000" (pt) = "1,000" (en) and
- * "1,5" = "1.5", since translation may swap the separators. Leading zeros don't count.
+ * A number without its thousands separators and with "." for decimals, since translation may swap
+ * them: "1.000" (pt) = "1,000" (en) and "1,5" = "1.5", but "1,5" is never "15". Leading zeros
+ * don't count.
  */
-export function numbersIn(text: string): { raw: string; digits: string }[] {
-  return [...text.matchAll(NUMBER)].map(([raw]) => ({
-    raw,
-    digits: raw.replace(/[.,]/g, '').replace(/^0+(?=\d)/, ''),
-  }))
+function numberValue(raw: string): string {
+  const parts = raw.split(/[.,]/)
+  const separators = raw.replace(/\d/g, '')
+  const whole = (digits: string) => digits.replace(/^0+(?=\d)/, '')
+  if (parts.length === 1) return whole(raw)
+  // "1.000", "1,200,000"
+  if (new Set(separators).size === 1 && isGrouped(parts)) return parts.join('')
+  const integer = parts.slice(0, -1)
+  const decimals = parts.at(-1)
+  // "1,5", "0.75", "1.200,50"
+  if (integer.length === 1) return `${whole(integer[0] ?? '')}.${decimals}`
+  const thousands = separators.slice(0, -1)
+  if (new Set(thousands).size === 1 && !thousands.includes(separators.at(-1) ?? '')) {
+    if (isGrouped(integer)) return `${integer.join('')}.${decimals}`
+  }
+  // Versions and dates ("1.2.3", "12.05.2024").
+  return parts.join('.')
 }
 
-/** The digits of every number in the texts (what a rewritten text may use). */
+/** The numbers in a text, as written and as the value they are compared by. */
+export function numbersIn(text: string): { raw: string; value: string }[] {
+  return [...text.matchAll(NUMBER)].map(([raw]) => ({ raw, value: numberValue(raw) }))
+}
+
+/** The value of every number in the texts (what a rewritten text may use). */
 export function numberSet(...texts: (string | null | undefined)[]): Set<string> {
-  return new Set(texts.flatMap((text) => (text ? numbersIn(text).map((n) => n.digits) : [])))
+  return new Set(texts.flatMap((text) => (text ? numbersIn(text).map((n) => n.value) : [])))
 }
 
 /** Technologies of the catalog mentioned in a text (same matching as the jobs). */
@@ -32,14 +54,30 @@ export function technologySet(...texts: (string | null | undefined)[]): Set<stri
   return new Set(texts.flatMap((text) => (text ? technologiesIn(text) : [])))
 }
 
-export type Violation = { reason: 'number' | 'technology' | 'seniority'; term: string }
+/** Words that say a technology is being studied or wanted, not used. */
+const STUDYING =
+  /estud|aprend|cursando|pretend|\bquero\b|gostaria|interess|no[cç][oõ]es|\blearn|\bstud(?:y|ies|ied)|\binterested\b|\bwant to\b|\bplan(?:ning)? to\b/i
+
+/**
+ * Technologies a text of the profile presents as used: the sentences about studying or wanting to
+ * learn don't count ("Trabalho com Node.js. Estudando Kafka." → Node.js only).
+ */
+export function practicedTechnologies(...texts: (string | null | undefined)[]): Set<string> {
+  const sentences = texts.flatMap((text) => (text ?? '').split(/(?<=[.!?;])\s+|\n+|\s[·|]\s/))
+  return technologySet(...sentences.filter((sentence) => !STUDYING.test(sentence)))
+}
+
+export type Violation = {
+  reason: 'number' | 'technology' | 'seniority' | 'internship'
+  term: string
+}
 
 /** The first number or technology of `text` that the allowed sets don't have; null if none. */
 export function findInvention(
   text: string,
   allowed: { numbers: Set<string>; technologies: Set<string> },
 ): Violation | null {
-  const number = numbersIn(text).find((entry) => !allowed.numbers.has(entry.digits))
+  const number = numbersIn(text).find((entry) => !allowed.numbers.has(entry.value))
   if (number) return { reason: 'number', term: number.raw }
   const technology = technologiesIn(text).find((slug) => !allowed.technologies.has(slug))
   if (technology) return { reason: 'technology', term: skillName(technology) }
@@ -48,11 +86,14 @@ export function findInvention(
 
 /**
  * A rewritten title may keep its seniority or drop it, never change it ("Desenvolvedor Pleno" →
- * "Senior Developer" is an invention; → "Software Developer" is not).
+ * "Senior Developer" is an invention; → "Software Developer" is not). An internship can't be
+ * dropped: without it the title reads as a regular job.
  */
 export function seniorityChange(original: string, rewritten: string): Violation | null {
+  const before = inferSeniority(original)
   const after = inferSeniority(rewritten)
-  if (after === null || after === inferSeniority(original)) return null
+  if (after === before) return null
+  if (after === null) return before === 'intern' ? { reason: 'internship', term: original } : null
   return { reason: 'seniority', term: after }
 }
 
@@ -105,11 +146,12 @@ export function seniorityClaims(text: string): Seniority[] {
 
 /**
  * The first seniority `text` claims above what the profile shows: a step of the ladder higher
- * than the highest one in `allowed` (junior and intern are never a promotion), or a lead/manager
- * role that isn't in `allowed`. Null when there is none.
+ * than the highest one in `allowed` (junior when the profile shows none), or a lead/manager role
+ * that isn't in `allowed`. Null when there is none.
  */
 export function seniorityInvention(text: string, allowed: Set<Seniority>): Violation | null {
-  const highest = Math.max(1, ...[...allowed].map((level) => RANK[level] ?? -1))
+  const ranks = [...allowed].flatMap((level) => RANK[level] ?? [])
+  const highest = ranks.length > 0 ? Math.max(...ranks) : 1
   for (const claim of seniorityClaims(text)) {
     const rank = RANK[claim]
     const ok = rank === undefined ? allowed.has(claim) : rank <= highest

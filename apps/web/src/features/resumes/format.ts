@@ -140,6 +140,10 @@ const SENIORITY_WORDS: Record<string, string> = {
   manager: 'gestão',
 }
 
+/** What the check covers, without promising more than the code does. */
+export const CHECK_LIMITS =
+  'A checagem é automática e cobre números, tecnologias conhecidas pelo Rumo e senioridade. Ela não pega tudo: leia o currículo antes de enviar.'
+
 /** Why Rumo discarded a piece of AI text, in plain words. */
 export function correctionReason(correction: ResumeCorrection): string {
   switch (correction.reason) {
@@ -149,6 +153,8 @@ export function correctionReason(correction: ResumeCorrection): string {
       return `${correction.term} não aparece nessa parte do seu perfil`
     case 'seniority':
       return `mudou a senioridade para ${SENIORITY_WORDS[correction.term] ?? correction.term}`
+    case 'internship':
+      return 'deixou de dizer que era um estágio'
   }
 }
 

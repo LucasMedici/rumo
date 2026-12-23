@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDeleteResume, useGenerateResume, useJobGeneration, useResume } from '../api'
 import {
+  CHECK_LIMITS,
   CORRECTION_SECTION_LABELS,
   correctionReason,
   formatCost,
@@ -178,7 +179,7 @@ function Corrections({ resume }: { resume: Resume }) {
         </h2>
         {corrections.length === 0 ? (
           <p className="text-pretty text-muted-foreground text-sm">
-            Todos os números, tecnologias e cargos do texto estão no seu perfil.
+            Nada foi descartado no texto da IA.
           </p>
         ) : (
           <>
@@ -207,6 +208,7 @@ function Corrections({ resume }: { resume: Resume }) {
             </ul>
           </>
         )}
+        <p className="text-pretty text-muted-foreground text-xs">{CHECK_LIMITS}</p>
       </CardContent>
     </Card>
   )

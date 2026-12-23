@@ -28,7 +28,7 @@ export function ProfileView() {
         <h1 className="text-balance font-semibold text-2xl tracking-tight">Perfil</h1>
         <p className="text-pretty text-muted-foreground text-sm">
           Sua trajetória, como no LinkedIn. É a base dos currículos que o Rumo gera para cada vaga
-          (que só reorganizam o que está aqui, nunca inventam) e da nota de compatibilidade.
+          (que partem só do que está aqui) e da nota de compatibilidade.
         </p>
       </div>
       {isPending ? (

@@ -166,6 +166,14 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
 - [ ] **Currículos: o que a checagem ainda não confere** (2026-12-23). O resumo pode citar uma formação ou um idioma que
   o Perfil não tem; projeto sem descrição no Perfil recebe um texto só da IA; multiplicador de número passa ("40 mil" →
   "40 million"). A tela pede para ler antes de enviar. Fazer se aparecer um caso real.
+- [ ] **Currículos: checagem rígida demais em alguns casos** (2026-12-23). Tecnologia citada só no "Sobre", numa frase que
+  também fala de estudo ou interesse ("Trabalho com Python e estou estudando Kafka"), não conta como experiência, e o
+  texto da IA volta ao original. Marcar a tecnologia nas competências resolve. Também: "2.0" e "2" (ou "1,50" e "1.5")
+  contam como números diferentes. Regras em `resumes/domain/facts.ts`.
+- [ ] **Anotação não salva se perde ao trocar de vaga** (2026-12-23), sem aviso. Avisar, ou salvar sozinho
+  (`tracking-panel.tsx`).
+- [ ] **Buscas com o banco fora do ar** (2026-12-23, `ingestion-runner.ts`). Fora por mais de ~36 s, a busca fica aberta
+  até reiniciar a API. E se a fonte falha e gravar o último bloco de vagas também falha, o erro da fonte se perde.
 - [ ] **i18n da interface** (pt-BR / en).
 - [ ] **Landing page** de verdade na home (`/`).
 

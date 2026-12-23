@@ -122,7 +122,8 @@ export function JobDetail({ job, onRemoved, onDismissed }: Props) {
         ) : null}
       </header>
 
-      <TrackingPanel job={job} />
+      {/* One panel per job: a save in progress (or its error) never crosses to the next job. */}
+      <TrackingPanel key={job.id} job={job} />
 
       <JobResumeSection job={job} />
 

@@ -6,7 +6,7 @@ import {
   type JobDetail as JobDetailData,
 } from '@rumo/contracts'
 import { Check, ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { TextareaField } from '@/components/form/textarea-field'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useUpdateTracking } from '../api'
+import { draftAfterSave, type NotesDraft, notesChanged, notesText } from '../notes-draft'
 import {
   APPLICATION_STATUS_BADGE,
   APPLICATION_STATUS_LABELS,
@@ -134,10 +135,10 @@ function StatusMenu({
 /** Free notes, saved with a button (no surprise autosave while typing). */
 function NotesField({ jobId, notes }: { jobId: string; notes: string | null }) {
   const update = useUpdateTracking(jobId)
-  const [text, setText] = useState(notes ?? '')
+  const [draft, setDraft] = useState<NotesDraft>(null)
   const [saved, setSaved] = useState(false)
-  useEffect(() => setText(notes ?? ''), [notes])
-  const changed = text.trim() !== (notes ?? '')
+  const text = notesText(draft, jobId, notes)
+  const changed = notesChanged(text, notes)
 
   return (
     <div className="grid gap-2">
@@ -149,7 +150,7 @@ function NotesField({ jobId, notes }: { jobId: string; notes: string | null }) {
         placeholder="Ex.: falei com a recrutadora Ana; entrevista técnica dia 10, às 14h."
         value={text}
         onChange={(event) => {
-          setText(event.target.value)
+          setDraft({ jobId, text: event.target.value })
           setSaved(false)
         }}
       />
@@ -159,7 +160,15 @@ function NotesField({ jobId, notes }: { jobId: string; notes: string | null }) {
           size="sm"
           disabled={!changed || update.isPending}
           onClick={() =>
-            update.mutate({ notes: text.trim() || null }, { onSuccess: () => setSaved(true) })
+            update.mutate(
+              { notes: text.trim() || null },
+              {
+                onSuccess: () => {
+                  setDraft((current) => draftAfterSave(current, jobId, text))
+                  setSaved(true)
+                },
+              },
+            )
           }
         >
           {update.isPending ? 'Salvando…' : 'Salvar anotações'}

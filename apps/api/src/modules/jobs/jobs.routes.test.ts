@@ -152,6 +152,8 @@ describe('POST /jobs/import', () => {
   })
 })
 
+const CURSOR = `2026-12-01T10:00:00.000Z_${JOB_ID}`
+
 describe('GET /jobs', () => {
   it('uses the default page size', async () => {
     const response = await ctx.app.inject({ method: 'GET', url: '/jobs', headers: AUTH })
@@ -163,14 +165,14 @@ describe('GET /jobs', () => {
   it('passes limit and cursor', async () => {
     await ctx.app.inject({
       method: 'GET',
-      url: `/jobs?limit=5&cursor=${JOB_ID}`,
+      url: `/jobs?limit=5&cursor=${encodeURIComponent(CURSOR)}`,
       headers: AUTH,
     })
 
-    expect(ctx.jobsService.listForUser).toHaveBeenCalledWith(USER_ID, { limit: 5, cursor: JOB_ID })
+    expect(ctx.jobsService.listForUser).toHaveBeenCalledWith(USER_ID, { limit: 5, cursor: CURSOR })
   })
 
-  it.each(['limit=0', 'limit=101', 'cursor=not-a-uuid'])('rejects %s', async (query) => {
+  it.each(['limit=0', 'limit=101', 'cursor=not-a-cursor'])('rejects %s', async (query) => {
     const response = await ctx.app.inject({ method: 'GET', url: `/jobs?${query}`, headers: AUTH })
     expect(response.statusCode).toBe(400)
   })
@@ -253,14 +255,14 @@ describe('GET /discover', () => {
   it('lists jobs found by the user searches with pagination', async () => {
     const response = await ctx.app.inject({
       method: 'GET',
-      url: `/discover?limit=10&cursor=${JOB_ID}`,
+      url: `/discover?limit=10&cursor=${encodeURIComponent(CURSOR)}`,
       headers: AUTH,
     })
 
     expect(response.statusCode).toBe(200)
     expect(ctx.jobsService.discoverForUser).toHaveBeenCalledWith(USER_ID, {
       limit: 10,
-      cursor: JOB_ID,
+      cursor: CURSOR,
       sort: 'recent',
     })
   })

@@ -171,10 +171,24 @@ export type JobDetail = z.infer<typeof jobDetailSchema>
 
 // ─── Listing / pagination ────────────────────────────────────────────────────────────────
 
+/**
+ * Where a page ended: the sort values of its last job, then its id ("<date>_<id>", or
+ * "<score>_<quality>_<date>_<id>" by match). A position, not just the id, because that job can
+ * leave the list before the next page is asked for (removed, dismissed, another status).
+ */
+export const pageCursorSchema = z
+  .string()
+  .max(120)
+  .regex(
+    /^(-?\d+(\.\d+)?_-?\d+(\.\d+)?_)?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
+    'Invalid cursor',
+  )
+  .refine((value) => !Number.isNaN(Date.parse(value.split('_').at(-2) ?? '')), 'Invalid cursor')
+
 export const listJobsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   /** `nextCursor` from the previous page. */
-  cursor: z.uuid().optional(),
+  cursor: pageCursorSchema.optional(),
 })
 export type ListJobsQuery = z.infer<typeof listJobsQuerySchema>
 

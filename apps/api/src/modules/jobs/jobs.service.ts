@@ -23,6 +23,7 @@ import { type MatchableJob, type MatchProfile, scoreMatch } from '../scoring/mat
 import { assessQuality, type QualityJob } from '../scoring/quality/job-quality.js'
 import { cleanCompanyDisplayName, normalizeCompanyName } from './domain/company-name.js'
 import { locationScope } from './domain/location-scope.js'
+import { comparePositions, decodeCursor, encodeCursor } from './domain/page-cursor.js'
 import type { RetentionCutoffs } from './domain/retention.js'
 import { extractSkills } from './domain/skills.js'
 import type { SourceJob } from './domain/source-job.js'
@@ -101,19 +102,29 @@ export class JobsService {
 
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
+    const last = page.at(-1)
     return {
       items: page.map((row) => toJobSummary(row.job, match(row.job), this.qualityOf(row.job))),
-      nextCursor: hasMore ? (page.at(-1)?.jobId ?? null) : null,
+      nextCursor:
+        hasMore && last ? encodeCursor({ scores: [], at: last.createdAt, id: last.jobId }) : null,
       counts,
     }
   }
 
   private listRows(userId: string, { limit, cursor, status }: MyJobsQuery) {
+    // Not Prisma's `cursor`: when that job left the list (removed, or another status), it returns
+    // an empty page and the rest of the list never shows.
+    const after = cursor ? decodeCursor(cursor) : null
     return this.prisma.userJob.findMany({
-      where: { userId, ...(status?.length && { status: { in: status } }) },
+      where: {
+        userId,
+        ...(status?.length && { status: { in: status } }),
+        ...(after && {
+          OR: [{ createdAt: { lt: after.at } }, { createdAt: after.at, jobId: { lt: after.id } }],
+        }),
+      },
       orderBy: [{ createdAt: 'desc' }, { jobId: 'desc' }],
       take: limit + 1,
-      ...(cursor && { cursor: { userId_jobId: { userId, jobId: cursor } }, skip: 1 }),
       include: { job: { include: jobInclude(userId) } },
     })
   }
@@ -145,6 +156,7 @@ export class JobsService {
           salaryMin: true,
           salaryMax: true,
           postedAt: true,
+          firstSeenAt: true,
           company: { select: { name: true, normalizedName: true } },
           listings: { select: { sourceKey: true, source: { select: { kind: true } } } },
         },
@@ -165,21 +177,25 @@ export class JobsService {
     const wanted = query.skill ?? []
     const matching = filtered.filter((job) => wanted.every((skill) => job.skills.includes(skill)))
     const scores = new Map(matching.map((job) => [job.id, match(job)]))
-    if (query.sort === 'match') {
-      // Ties: the better posting first (salary, recent, from the company…); then the newest.
-      const quality = new Map(matching.map((job) => [job.id, this.qualityOf(job).points]))
-      const by = (id: string) => [scores.get(id)?.score ?? -1, quality.get(id) ?? 0] as const
-      matching.sort((a, b) => {
-        const [scoreA, qualityA] = by(a.id)
-        const [scoreB, qualityB] = by(b.id)
-        return scoreB - scoreA || qualityB - qualityA
-      })
+    const byMatch = query.sort === 'match'
+    const after = query.cursor ? decodeCursor(query.cursor) : null
+    if (after && after.scores.length > 0 !== byMatch) {
+      throw new ValidationError('The cursor belongs to another sort order')
     }
+    // By match, ties: the better posting first (salary, recent, from the company…); then the newest.
+    const positions = matching
+      .map((job) => ({
+        scores: byMatch ? [scores.get(job.id)?.score ?? -1, this.qualityOf(job).points] : [],
+        at: job.firstSeenAt,
+        id: job.id,
+      }))
+      .sort(comparePositions)
 
-    // Cursor = last id of the previous page (if it left the list meanwhile, start over).
-    const after = query.cursor ? matching.findIndex((job) => job.id === query.cursor) + 1 : 0
-    const window = matching.slice(after, after + query.limit + 1)
-    const pageIds = window.slice(0, query.limit).map((job) => job.id)
+    // What comes after the previous page, even if its last job left the list meanwhile.
+    const rest = after ? positions.filter((item) => comparePositions(item, after) > 0) : positions
+    const pagePositions = rest.slice(0, query.limit)
+    const pageIds = pagePositions.map(({ id }) => id)
+    const last = pagePositions.at(-1)
 
     const rows = await this.prisma.job.findMany({
       where: { id: { in: pageIds } },
@@ -191,7 +207,7 @@ export class JobsService {
         const row = byId.get(id)
         return row ? [toJobSummary(row, scores.get(id) ?? null, this.qualityOf(row))] : []
       }),
-      nextCursor: window.length > query.limit ? (pageIds.at(-1) ?? null) : null,
+      nextCursor: rest.length > query.limit && last ? encodeCursor(last) : null,
       total: matching.length,
       skillCounts,
     }

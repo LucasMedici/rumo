@@ -190,7 +190,7 @@ describe('listForUser', () => {
     const page = await service.listForUser(USER_ID, { limit: 2 })
 
     expect(page.items.map((job) => job.id)).toEqual(ids.slice(0, 2))
-    expect(page.nextCursor).toBe(ids[1])
+    expect(page.nextCursor).toBe(`${NOW.toISOString()}_${ids[1]}`)
     expect(db.userJob.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER_ID }, take: 3 }),
     )
@@ -244,15 +244,24 @@ describe('listForUser', () => {
     expect(page.nextCursor).toBeNull()
   })
 
-  it('continues after the cursor, scoped to the user', async () => {
-    await service.listForUser(USER_ID, { limit: 2, cursor: ids[1] })
+  it('continues after the position of the cursor, even if that job left the list', async () => {
+    await service.listForUser(USER_ID, {
+      limit: 2,
+      cursor: `${NOW.toISOString()}_${ids[1]}`,
+      status: ['saved'],
+    })
 
-    expect(db.userJob.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cursor: { userId_jobId: { userId: USER_ID, jobId: ids[1] } },
-        skip: 1,
-      }),
-    )
+    const args = db.userJob.findMany.mock.calls[0]?.[0]
+    expect(args).toMatchObject({
+      where: {
+        userId: USER_ID,
+        status: { in: ['saved'] },
+        OR: [{ createdAt: { lt: NOW } }, { createdAt: NOW, jobId: { lt: ids[1] } }],
+      },
+    })
+    // Prisma's own cursor needs the row to be there: without it the page comes empty.
+    expect(args).not.toHaveProperty('cursor')
+    expect(args).not.toHaveProperty('skip')
   })
 
   it('builds the salary only when amount, currency and period exist', async () => {
@@ -347,9 +356,11 @@ describe('discoverForUser', () => {
     salaryMin: null,
     salaryMax: null,
     postedAt: null,
+    firstSeenAt: NOW,
     skills: [] as string[],
     ...overrides,
   })
+  const cursorAt = (id = '') => `${NOW.toISOString()}_${id}`
   const query = (overrides: Partial<DiscoverQuery> = {}): DiscoverQuery => ({
     limit: 2,
     sort: 'recent',
@@ -374,7 +385,7 @@ describe('discoverForUser', () => {
 
     expect(page.items.map((job) => job.id)).toEqual(ids.slice(0, 2))
     expect(page.items[0]?.inList).toBe(false)
-    expect(page).toMatchObject({ nextCursor: ids[1], total: 3 })
+    expect(page).toMatchObject({ nextCursor: cursorAt(ids[1]), total: 3 })
     expect(db.job.findMany).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }] }),
@@ -397,10 +408,41 @@ describe('discoverForUser', () => {
   it('continues after the cursor', async () => {
     mockCandidates(ids.map((id) => candidate(id)))
 
-    const page = await service.discoverForUser(USER_ID, query({ cursor: ids[1] }))
+    const page = await service.discoverForUser(USER_ID, query({ cursor: cursorAt(ids[1]) }))
 
     expect(page.items.map((job) => job.id)).toEqual([ids[2]])
     expect(page.nextCursor).toBeNull()
+  })
+
+  it('goes on from the same place when the last job of the page was dismissed', async () => {
+    mockCandidates([candidate(ids[0] ?? ''), candidate(ids[2] ?? '')])
+
+    const page = await service.discoverForUser(USER_ID, query({ cursor: cursorAt(ids[1]) }))
+
+    expect(page.items.map((job) => job.id)).toEqual([ids[2]])
+  })
+
+  it('does the same when sorted by match', async () => {
+    const rows = ids.map((id) => candidate(id))
+    mockCandidates(rows)
+    const first = await service.discoverForUser(USER_ID, query({ sort: 'match' }))
+    expect(first.items.map((job) => job.id)).toEqual(ids.slice(0, 2))
+
+    mockCandidates(rows.filter((row) => row.id !== ids[1]))
+    const second = await service.discoverForUser(
+      USER_ID,
+      query({ sort: 'match', cursor: first.nextCursor ?? '' }),
+    )
+
+    expect(second.items.map((job) => job.id)).toEqual([ids[2]])
+  })
+
+  it('refuses a cursor from the other sort order', async () => {
+    mockCandidates([])
+
+    await expect(
+      service.discoverForUser(USER_ID, query({ sort: 'match', cursor: cursorAt(ids[1]) })),
+    ).rejects.toMatchObject({ statusCode: 400 })
   })
 
   it('filters by text in the title or company, ignoring accents', async () => {

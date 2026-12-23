@@ -97,8 +97,9 @@ export function JobResumeSection({ job }: { job: JobDetail }) {
                 generate.mutate(
                   { jobId: job.id, language },
                   {
-                    onSuccess: (resume) => {
-                      if (belongsToJob(resume, viewing.current))
+                    // Compares the request: the resume comes without a job if it was deleted meanwhile.
+                    onSuccess: (resume, request) => {
+                      if (belongsToJob(request, viewing.current))
                         router.push(`/resumes/${resume.id}`)
                     },
                   },

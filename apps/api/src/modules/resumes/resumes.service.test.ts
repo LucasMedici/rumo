@@ -156,6 +156,27 @@ describe('ResumesService.generate', () => {
     expect(generate).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps the paid resume when the job is deleted while the AI works', async () => {
+    const { service, generate, create } = setup()
+    create.mockRejectedValueOnce(Object.assign(new Error('FK'), { code: 'P2003' }))
+
+    const resume = await service.generate(USER_ID, { jobId: JOB_ID, language: 'pt' })
+
+    expect(resume.jobId).toBeNull()
+    expect(create).toHaveBeenCalledTimes(2)
+    // Saved again without a second (charged) AI call.
+    expect(generate).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not hide other failures while saving', async () => {
+    const { service, create } = setup()
+    create.mockRejectedValueOnce(new Error('database down'))
+    await expect(service.generate(USER_ID, { jobId: JOB_ID, language: 'pt' })).rejects.toThrow(
+      'database down',
+    )
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   it('can be tried again after a failure', async () => {
     const { service, generate } = setup()
     generate.mockRejectedValueOnce(new Error('AI down'))

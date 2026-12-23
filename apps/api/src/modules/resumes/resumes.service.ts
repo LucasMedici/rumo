@@ -75,6 +75,10 @@ const toResume = (
   corrections: readList(resumeCorrectionSchema, row.corrections),
 })
 
+/** Prisma's foreign key violation: the row points to something that no longer exists. */
+const isMissingReference = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2003'
+
 /**
  * Resumes tailored to a job: the AI (the user's own key) selects and rephrases the profile in the
  * job's language, and `assembleResume` keeps only what the profile supports. Each generation is
@@ -131,24 +135,28 @@ export class ResumesService {
       jobSkills: job.skills,
       now,
     })
-    const row = await this.deps.prisma.resume.create({
-      data: {
-        userId,
-        jobId: job.id,
-        jobTitle: job.title,
-        companyName: job.company.name,
-        language: input.language,
-        content,
-        notes,
-        corrections,
-        provider: generated.provider,
-        model: generated.model,
-        inputTokens: generated.usage.inputTokens,
-        outputTokens: generated.usage.outputTokens,
-        costUsd: generated.costUsd,
-      },
-    })
-    return toResume(row)
+    const data = {
+      userId,
+      jobTitle: job.title,
+      companyName: job.company.name,
+      language: input.language,
+      content,
+      notes,
+      corrections,
+      provider: generated.provider,
+      model: generated.model,
+      inputTokens: generated.usage.inputTokens,
+      outputTokens: generated.usage.outputTokens,
+      costUsd: generated.costUsd,
+    }
+    try {
+      return toResume(await this.deps.prisma.resume.create({ data: { ...data, jobId: job.id } }))
+    } catch (error) {
+      if (!isMissingReference(error)) throw error
+      // The job was deleted while the AI worked: the resume is already paid for, so it is kept
+      // without the job, as happens to resumes whose job is deleted later.
+      return toResume(await this.deps.prisma.resume.create({ data: { ...data, jobId: null } }))
+    }
   }
 
   /** The user's resumes, newest first (optionally only a job's versions). */

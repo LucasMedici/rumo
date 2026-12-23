@@ -160,6 +160,12 @@ pessoal e o app do Google está em **modo de teste** (só os e-mails cadastrados
   pronta. Falta editar o texto, exportar em PDF e ter mais de um visual (ex.: clássico para ATS e
   moderno). Opções e decisões em aberto: `docs/roadmap.md`, seção "Depois: editar, exportar PDF e
   modelos de currículo".
+- [ ] **Currículos: registrar o custo das gerações que falham** (2026-12-23, decisão do usuário: depois). Quando a IA
+  responde mas o currículo não pode ser salvo (resposta fora do formato, falha do banco), os tokens já foram cobrados
+  e o Rumo não mostra esse gasto. Precisa de lugar no banco (tabela ou coluna nova, com migration).
+- [ ] **Currículos: o que a checagem ainda não confere** (2026-12-23). O resumo pode citar uma formação ou um idioma que
+  o Perfil não tem; projeto sem descrição no Perfil recebe um texto só da IA; multiplicador de número passa ("40 mil" →
+  "40 million"). A tela pede para ler antes de enviar. Fazer se aparecer um caso real.
 - [ ] **i18n da interface** (pt-BR / en).
 - [ ] **Landing page** de verdade na home (`/`).
 

@@ -29,7 +29,7 @@ O **Rumo** é um Career Hub que organiza toda a jornada:
 
 - **Descobrir** — vagas nacionais e internacionais de várias fontes, em um só lugar, sem duplicatas.
 - **Decidir** — cada vaga recebe uma nota de qualidade e uma nota de compatibilidade com o seu perfil, com os motivos explicados.
-- **Se preparar** — currículo otimizado para ATS e direcionado para cada vaga, e entrevistas simuladas por voz com IA *(em breve)*.
+- **Se preparar** — currículo otimizado para ATS e direcionado para cada vaga; e entrevistas simuladas por voz com IA *(em breve)*.
 
 ## Funcionalidades
 
@@ -45,9 +45,13 @@ O **Rumo** é um Career Hub que organiza toda a jornada:
 > [!TIP]
 > As duas notas são independentes de propósito: uma vaga pode ser excelente e não ser para você — ou combinar com você e ser um anúncio duvidoso. O Rumo mostra as duas coisas.
 
-### Resume Generator — *próxima etapa*
+### Resume Generator — *em desenvolvimento*
 
-Currículos otimizados para ATS e direcionados a cada vaga, construídos **a partir do seu histórico real**. O Rumo destaca o que é relevante, usa as palavras-chave certas e mostra quais requisitos foram atendidos — sem nunca inventar nada.
+Currículos otimizados para ATS e direcionados a cada vaga, construídos **a partir do seu histórico real**. O Rumo destaca o que é relevante e usa as palavras-chave certas. Ele usa a sua própria chave de IA e mostra o custo de cada currículo.
+
+Empresas, datas, formação, idiomas e certificados são copiados do seu perfil, não escritos pela IA. Números, tecnologias e senioridade que a IA escreve são conferidos com o perfil, e o que não bate volta ao seu texto original. A checagem não pega tudo: leia o currículo antes de enviar.
+
+Ainda falta: editar o texto, exportar em PDF e mostrar quais requisitos foram atendidos.
 
 ### Interview Simulator — *etapa futura*
 
@@ -110,7 +114,8 @@ rumo/
 - [x] Perfil profissional e taxonomia de skills
 - [x] Job Quality Score
 - [x] Candidate Match Score
-- [ ] Resume Generator
+- [x] Resume Generator: um currículo para cada vaga
+- [ ] Resume Generator: edição, exportação em PDF e modelos
 - [ ] Interview Simulator
 
 ## Primeiros passos

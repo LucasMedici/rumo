@@ -1,6 +1,6 @@
 # Rumo — onde estamos e próximos passos
 
-> Documento de passagem de contexto (atualizado em 2026-12-01). Serve para retomar o projeto sem o
+> Documento de passagem de contexto (atualizado em 2026-12-23). Serve para retomar o projeto sem o
 > histórico das conversas: quem for continuar (você ou uma sessão nova do Claude Code) deve ler este
 > arquivo, o [`docs/backlog.md`](backlog.md) e as pesquisas em [`docs/research/`](research/).
 >
@@ -19,7 +19,8 @@ Combinado de trabalho:
 
 ## Estado atual
 
-**Etapas 0 a 5, 4.5, 7 e 8 concluídas.** O Job Finder já faz o ciclo principal:
+**Etapas 0 a 5, 4.5 e 7 a 10 concluídas** (a 6, deduplicação, foi para o backlog). O Job Finder está completo e a
+primeira entrega de **Currículos** (gerar por vaga) está pronta:
 
 | Etapa | O que entregou |
 |---|---|
@@ -33,6 +34,9 @@ Combinado de trabalho:
 | 8 | **Tecnologias e perfil:** dicionário de 97 tecnologias (`contracts/skills.ts`), extraídas do cargo e da descrição de cada vaga (chips no card e no detalhe, filtro "Tecnologia" no Descobrir); tela **Perfil** com as suas tecnologias em 3 níveis (tenho experiência, estou aprendendo, quero aprender) e preferências; "Você tem X das Y tecnologias" no detalhe. Para reprocessar as vagas: `pnpm --filter @rumo/api jobs:reprocess` |
 | 4.5 | **Empresas automáticas:** os sites de carreira ficam no banco; o "Buscar vagas" lê os tópicos "Who is hiring" do Hacker News (no máximo 1x por semana) e passa a consultar sozinho as empresas com vagas que batem com as suas buscas (opção "todas as empresas ativas" na fonte). Sem tela de empresas e sem etiquetas IA/FDE, por decisão do usuário |
 | 5 | **Busca e filtros no Descobrir:** texto (cargo + empresa, sem acento), busca salva, senioridade, onde (Brasil / remoto internacional), modalidade, fonte, "só novas"; filtros na URL |
+| 9 | **Quality Score como selos:** avisos e pontos bons do anúncio nos cards e no detalhe, sem segunda nota |
+| 10 | **Match Score:** nota de 0 a 100 de cada vaga para o seu perfil, com os motivos; ordenar por "Mais compatíveis" |
+| Currículos | Perfil estilo LinkedIn, chave de IA do próprio usuário (OpenAI) e **currículo gerado por vaga**, com checagem no código e custo de cada um. Falta editar, exportar em PDF e ter modelos |
 
 **Detalhes da etapa 4:**
 - **Sem busca automática:** decisão do usuário. As buscas rodam quando ele clica em "Buscar vagas", para controlar quando roda e quanto o banco cresce.
@@ -184,20 +188,20 @@ Nova fonte: vagas remotas da última semana abertas à América Latina (`geo=lat
 
 ### Próxima — a decidir
 
-O Job Finder está completo. O usuário está fazendo o Gerador de Currículos e depois o Simulador de Entrevistas com outros agentes; o **deploy** fica para depois. Outras fontes (RemoteOK, Working Nomads) só se faltar vaga no uso diário.
+O Job Finder está completo e o currículo por vaga está pronto. Pedidos em aberto: editar, exportar em PDF e modelos de currículo (abaixo), o Simulador de Entrevistas e o **deploy**. Outras fontes (RemoteOK, Working Nomads) só se faltar vaga no uso diário.
 
 ### Depois (ordem a confirmar)
 
 - **6 — Deduplicação entre fontes:** a mesma vaga em fontes diferentes (ex.: Himalayas e o site da empresa) vira uma vaga com vários `job_listings`. A regra é conservadora: na dúvida, não fundir, e toda fusão fica rastreável. As funções puras ficam em `jobs/domain/`, com testes.
-- **Fora do Job Finder** (não implementar sem pedido explícito): Resume Generator e Interview Simulator.
+- **Fora do Job Finder** (não implementar sem pedido explícito): o que falta do Resume Generator e o Interview Simulator.
 
 **Pendências menores:** ver `docs/backlog.md`. Entre elas:
 - a chave opcional da Himalayas;
 - o checklist de produção (domínio, SMTP, deploy).
 
-## 📄 Currículos (Resume Generator, branch `feat/resume`)
+## 📄 Currículos (Resume Generator, na `main` desde 2026-12-23)
 
-Pedido do usuário em 2026-12-08, em paralelo ao Job Finder (worktree `../rumo-resume`). Regra central: o currículo **nunca inventa**, só seleciona e reescreve o que está no Perfil. Decisões:
+Pedido do usuário em 2026-12-08, em paralelo ao Job Finder. Regra central: o currículo **não deve inventar**, só selecionar e reescrever o que está no Perfil. O código confere parte disso (abaixo); a tela diz o que ele não confere. Decisões:
 
 - **Idioma:** o currículo sai no idioma da vaga (vaga em inglês → currículo em inglês), a partir de uma base única.
 - **IA com a chave do próprio usuário:** Configurações → Conexões → Chaves de API. O Rumo identifica a plataforma pela chave, lista os modelos que ela alcança e recomenda um. A chave fica criptografada no banco e nunca volta ao navegador. Para testar há só chave da **OpenAI**: ela é a primeira integração.
@@ -214,7 +218,8 @@ Pedido do usuário em 2026-12-23, para mais à frente (não é a próxima entreg
 ### ✅ Gerar currículo por vaga (2026-12-22)
 
 - Botão no detalhe da vaga e página **Currículos** (`/resumes`). Tabela `resumes` (migration `20261222000000_resumes`), com o conteúdo em JSON, o idioma da vaga, os tokens e o custo.
-- **Checagem contra invenções no código:** empresas, datas, formação, certificados e contatos são copiados do Perfil. A IA só escolhe, reescreve e traduz. Número, tecnologia ou senioridade que não estão no Perfil fazem o texto voltar ao original, e a tela mostra a correção.
+- **Checagem contra invenções no código:** empresas, datas, certificados, contatos, formação (nível e área) e idiomas (nome e nível) vêm do Perfil. Formação e idiomas são traduzidos por tabela (`resumes/domain/translations.ts`), não pela IA; o que a tabela não conhece sai como está no Perfil, com aviso. Número, tecnologia ou senioridade que não estão no Perfil fazem o texto voltar ao original, e a tela mostra a correção. Tecnologia citada no "Sobre" só como estudo não conta como experiência.
+- **O que a checagem não cobre:** ver `docs/backlog.md`, "Currículos: o que a checagem ainda não confere"
 - O custo de cada currículo vem dos tokens vezes o preço que o usuário informa por modelo em Configurações.
 - Ajustes do primeiro teste (2026-12-23): no máximo 15 competências (as que a vaga pede primeiro, depois as do emprego mais recente) e bullets da mesma experiência sem repetir o mesmo assunto.
 

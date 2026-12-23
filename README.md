@@ -29,7 +29,7 @@ Job hunting today means ten open tabs, the same search repeated across different
 
 - **Discover** — openings from Brazil and abroad, from many sources, in one place, with no duplicates.
 - **Decide** — every opening gets a quality score and a profile-fit score, with the reasons spelled out.
-- **Prepare** — an ATS-friendly resume tailored to each opening and voice mock interviews with AI *(coming soon)*.
+- **Prepare** — an ATS-friendly resume tailored to each opening, and voice mock interviews with AI *(coming soon)*.
 
 ## Features
 
@@ -45,9 +45,13 @@ Job hunting today means ten open tabs, the same search repeated across different
 > [!TIP]
 > The two scores are independent on purpose: a great opening may not be right for you — and a perfect fit may be a dubious listing. Rumo shows you both.
 
-### Resume Generator — *next*
+### Resume Generator — *in development*
 
-ATS-optimized resumes tailored to each opening, built **from your real experience**. Rumo highlights what matters, uses the right keywords and shows which requirements are covered — without ever making anything up.
+ATS-optimized resumes tailored to each opening, built **from your real experience**. Rumo highlights what matters and uses the right keywords. It runs on your own AI key and shows the cost of each resume.
+
+Companies, dates, degrees, languages and certifications are copied from your profile, not written by the AI. Numbers, technologies and seniority the AI writes are checked against the profile, and what doesn't match goes back to your original text. The check doesn't catch everything: read the resume before sending it.
+
+Still to come: editing the text, exporting to PDF and showing which requirements are covered.
 
 ### Interview Simulator — *planned*
 
@@ -110,7 +114,8 @@ rumo/
 - [x] Professional profile and skills taxonomy
 - [x] Job Quality Score
 - [x] Candidate Match Score
-- [ ] Resume Generator
+- [x] Resume Generator: a resume for each opening
+- [ ] Resume Generator: editing, PDF export and templates
 - [ ] Interview Simulator
 
 ## Getting started

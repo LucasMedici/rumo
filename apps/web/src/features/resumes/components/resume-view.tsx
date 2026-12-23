@@ -9,7 +9,7 @@ import { FormMessage } from '@/components/form/form-message'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDeleteResume, useGenerateResume, useResume } from '../api'
+import { useDeleteResume, useGenerateResume, useJobGeneration, useResume } from '../api'
 import {
   CORRECTION_SECTION_LABELS,
   correctionReason,
@@ -105,6 +105,8 @@ export function ResumeView() {
 function ResumeActions({ resume }: { resume: Resume }) {
   const router = useRouter()
   const generate = useGenerateResume()
+  // Also busy when the generation was started on the job's own page.
+  const { pending: generating } = useJobGeneration(resume.jobId)
   const remove = useDeleteResume()
   const [confirming, setConfirming] = useState(false)
   const error = generate.error ?? remove.error
@@ -115,7 +117,7 @@ function ResumeActions({ resume }: { resume: Resume }) {
         {resume.jobId ? (
           <Button
             variant="outline"
-            disabled={generate.isPending}
+            disabled={generating}
             onClick={() =>
               generate.mutate(
                 { jobId: resume.jobId ?? '', language: resume.language },
@@ -123,11 +125,8 @@ function ResumeActions({ resume }: { resume: Resume }) {
               )
             }
           >
-            <RefreshCw
-              className={generate.isPending ? 'animate-spin' : undefined}
-              aria-hidden="true"
-            />
-            {generate.isPending ? 'Gerando…' : 'Gerar outra versão'}
+            <RefreshCw className={generating ? 'animate-spin' : undefined} aria-hidden="true" />
+            {generating ? 'Gerando…' : 'Gerar outra versão'}
           </Button>
         ) : null}
         <Button

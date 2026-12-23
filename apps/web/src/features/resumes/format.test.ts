@@ -39,6 +39,10 @@ describe('corrections and errors', () => {
     expect(correctionReason({ ...base, reason: 'seniority', term: 'senior' })).toContain('sênior')
   })
 
+  it('explains that a resume for the job is already being generated', () => {
+    expect(resumeErrorMessage({ code: 'RESUME_IN_PROGRESS' })).toContain('sendo gerado')
+  })
+
   it('points to the screen that fixes the error', () => {
     expect(resumeErrorAction({ code: 'AI_NOT_CONNECTED' })?.href).toBe('/settings')
     expect(resumeErrorAction({ code: 'PROFILE_INCOMPLETE' })?.href).toBe('/profile')

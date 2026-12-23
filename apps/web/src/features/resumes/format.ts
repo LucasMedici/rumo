@@ -161,6 +161,8 @@ export function resumeErrorMessage(error: unknown): string {
       return 'Cadastre ao menos uma experiência no Perfil: é dela que o currículo sai.'
     case 'NOT_FOUND':
       return 'Não encontrado: pode ter sido apagado.'
+    case 'RESUME_IN_PROGRESS':
+      return 'Já há um currículo sendo gerado para esta vaga. Espere ele terminar.'
     case 'RATE_LIMITED':
       return 'Muitas gerações seguidas. Espere um minuto e tente de novo.'
     default:

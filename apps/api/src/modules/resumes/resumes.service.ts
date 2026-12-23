@@ -22,7 +22,7 @@ import {
   resumeInput,
   resumeInstructions,
 } from './domain/prompt.js'
-import { ProfileIncompleteError } from './resumes.errors.js'
+import { ProfileIncompleteError, ResumeInProgressError } from './resumes.errors.js'
 
 type Deps = {
   prisma: Prisma
@@ -82,12 +82,26 @@ const toResume = (
  */
 export class ResumesService {
   private readonly now: () => Date
+  /** Generations in progress (user + job). In memory: enough while the API is one process. */
+  private readonly generating = new Set<string>()
 
   constructor(private readonly deps: Deps) {
     this.now = deps.now ?? (() => new Date())
   }
 
+  /** Generates a new version; refuses while another one for the same job is being generated. */
   async generate(userId: string, input: GenerateResumeInput): Promise<Resume> {
+    const key = `${userId}:${input.jobId}`
+    if (this.generating.has(key)) throw new ResumeInProgressError()
+    this.generating.add(key)
+    try {
+      return await this.generateVersion(userId, input)
+    } finally {
+      this.generating.delete(key)
+    }
+  }
+
+  private async generateVersion(userId: string, input: GenerateResumeInput): Promise<Resume> {
     const [profile, job] = await Promise.all([
       this.deps.profile.get(userId),
       this.deps.jobs.getForUser(userId, input.jobId),

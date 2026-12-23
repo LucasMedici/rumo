@@ -9,7 +9,7 @@ import { FormMessage } from '@/components/form/form-message'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
-import { useGenerateResume, useResumes } from '../api'
+import { useGenerateResume, useJobGeneration, useResumes } from '../api'
 import {
   formatCost,
   RESUME_LANGUAGE_LABELS,
@@ -32,9 +32,7 @@ export function JobResumeSection({ job }: { job: JobDetail }) {
   const [choice, setChoice] = useState<LanguageChoice>(null)
   const language = languageFor(choice, job.id, detected)
   const generate = useGenerateResume()
-  const forThisJob = belongsToJob(generate.variables, job.id)
-  const pending = generate.isPending && forThisJob
-  const error = forThisJob ? generate.error : null
+  const { pending, error } = useJobGeneration(job.id)
   // The job on screen when a generation finishes (it may have changed meanwhile).
   const viewing = useRef(job.id)
   useEffect(() => {

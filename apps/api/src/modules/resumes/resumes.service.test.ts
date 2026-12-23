@@ -4,7 +4,7 @@ import type { Prisma } from '../../infra/prisma.js'
 import { NotFoundError } from '../../shared/errors.js'
 import { AiInvalidOutputError } from '../ai/ai.errors.js'
 import type { AiConnectionsService } from '../ai/ai-connections.service.js'
-import { ProfileIncompleteError } from './resumes.errors.js'
+import { ProfileIncompleteError, ResumeInProgressError } from './resumes.errors.js'
 import { ResumesService } from './resumes.service.js'
 
 const USER_ID = '7b0c5a1e-3f2d-4c8b-9a6e-1d2f3a4b5c6d'
@@ -138,6 +138,31 @@ describe('ResumesService.generate', () => {
       AiInvalidOutputError,
     )
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('refuses a second generation for the same job while one runs (charged only once)', async () => {
+    const { service, generate } = setup()
+    const input = { jobId: JOB_ID, language: 'pt' as const }
+
+    const first = service.generate(USER_ID, input)
+    await expect(service.generate(USER_ID, input)).rejects.toThrow(ResumeInProgressError)
+    // Another user (or another job) is not held back.
+    await service.generate('another-user', input)
+    await first
+    expect(generate).toHaveBeenCalledTimes(2)
+
+    // Once it finishes, a new version can be asked for.
+    await service.generate(USER_ID, input)
+    expect(generate).toHaveBeenCalledTimes(3)
+  })
+
+  it('can be tried again after a failure', async () => {
+    const { service, generate } = setup()
+    generate.mockRejectedValueOnce(new Error('AI down'))
+    const input = { jobId: JOB_ID, language: 'pt' as const }
+
+    await expect(service.generate(USER_ID, input)).rejects.toThrow('AI down')
+    await expect(service.generate(USER_ID, input)).resolves.toMatchObject({ jobId: JOB_ID })
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { belongsToJob, type LanguageChoice, languageFor } from './job-resume-state'
+import { belongsToJob, jobGeneration, type LanguageChoice, languageFor } from './job-resume-state'
 
 const A = '0193a0c0-0000-7000-8000-00000000000a'
 const B = '0193a0c0-0000-7000-8000-00000000000b'
@@ -24,16 +24,39 @@ describe('languageFor', () => {
   })
 })
 
-describe('belongsToJob', () => {
-  it('shows a generation (progress, error) only on its own job', () => {
-    expect(belongsToJob({ jobId: A }, A)).toBe(true)
-    expect(belongsToJob({ jobId: A }, B)).toBe(false)
-    expect(belongsToJob(undefined, A)).toBe(false)
+describe('jobGeneration', () => {
+  const running = (jobId: string) => ({ jobId, pending: true, error: null })
+  const failed = (jobId: string, error: string) => ({ jobId, pending: false, error })
+  const done = (jobId: string) => ({ jobId, pending: false, error: null })
+
+  it('has nothing to show before the first generation', () => {
+    expect(jobGeneration([], A)).toEqual({ pending: false, error: null })
   })
 
+  it('keeps A busy after generating for B (A → B → back to A)', () => {
+    const attempts = [running(A), running(B)]
+    expect(jobGeneration(attempts, A).pending).toBe(true)
+    expect(jobGeneration([running(A), done(B)], A).pending).toBe(true)
+    expect(jobGeneration([running(A), done(B)], B).pending).toBe(false)
+  })
+
+  it('shows the error of the latest attempt, only on its own job', () => {
+    expect(jobGeneration([failed(A, 'x'), done(B)], A).error).toBe('x')
+    expect(jobGeneration([failed(A, 'x')], B).error).toBeNull()
+    expect(jobGeneration([failed(A, 'x'), done(A)], A).error).toBeNull()
+    expect(jobGeneration([failed(A, 'x'), running(A)], A)).toEqual({ pending: true, error: null })
+  })
+
+  it('ignores requests without a job (a resume whose job was deleted)', () => {
+    expect(jobGeneration([{ jobId: null, pending: true, error: null }], null).pending).toBe(false)
+  })
+})
+
+describe('belongsToJob', () => {
   it('opens the finished resume only while its job is still on screen', () => {
     expect(belongsToJob({ jobId: A }, A)).toBe(true)
     expect(belongsToJob({ jobId: A }, B)).toBe(false)
     expect(belongsToJob({ jobId: null }, A)).toBe(false)
+    expect(belongsToJob(undefined, A)).toBe(false)
   })
 })

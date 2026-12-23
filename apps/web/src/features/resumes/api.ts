@@ -6,14 +6,16 @@ import {
   resumeListResponseSchema,
   resumeSchema,
 } from '@rumo/contracts'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { authedApiFetch } from '@/lib/authed-api'
+import { type JobGeneration, jobGeneration } from './job-resume-state'
 
 export const resumeKeys = {
   all: ['resumes'] as const,
   list: (jobId?: string) => ['resumes', 'list', jobId ?? 'all'] as const,
   detail: (id: string) => ['resumes', 'detail', id] as const,
+  generate: ['resumes', 'generate'] as const,
 }
 
 /** The user's resumes, newest first; with `jobId`, only that job's versions. */
@@ -42,6 +44,7 @@ export function useResume(id: string) {
 export function useGenerateResume() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: resumeKeys.generate,
     mutationFn: (input: GenerateResumeInput) =>
       authedApiFetch('/resumes', resumeSchema, {
         method: 'POST',
@@ -53,6 +56,22 @@ export function useGenerateResume() {
       queryClient.invalidateQueries({ queryKey: ['resumes', 'list'] })
     },
   })
+}
+
+/**
+ * A job's generation, whichever component started it: it is still known after leaving the job and
+ * coming back, so the same resume isn't asked for (and charged) twice.
+ */
+export function useJobGeneration(jobId: string | null): JobGeneration {
+  const attempts = useMutationState({
+    filters: { mutationKey: resumeKeys.generate },
+    select: ({ state }) => ({
+      jobId: (state.variables as GenerateResumeInput | undefined)?.jobId ?? null,
+      pending: state.status === 'pending',
+      error: state.error as unknown,
+    }),
+  })
+  return jobGeneration(attempts, jobId)
 }
 
 export function useDeleteResume() {

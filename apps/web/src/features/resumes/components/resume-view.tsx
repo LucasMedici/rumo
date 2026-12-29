@@ -1,10 +1,10 @@
 'use client'
 
 import type { Resume } from '@rumo/contracts'
-import { ArrowLeft, RefreshCw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { ConfirmDelete } from '@/components/confirm-delete'
 import { FormMessage } from '@/components/form/form-message'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -109,8 +109,7 @@ function ResumeActions({ resume }: { resume: Resume }) {
   // Also busy when the generation was started on the job's own page.
   const { pending: generating } = useJobGeneration(resume.jobId)
   const remove = useDeleteResume()
-  const [confirming, setConfirming] = useState(false)
-  const error = generate.error ?? remove.error
+  const { error } = generate
 
   return (
     <div className="grid justify-items-end gap-2">
@@ -130,18 +129,24 @@ function ResumeActions({ resume }: { resume: Resume }) {
             {generating ? 'Gerando…' : 'Gerar outra versão'}
           </Button>
         ) : null}
-        <Button
-          variant={confirming ? 'destructive' : 'ghost'}
-          disabled={remove.isPending}
-          onClick={() =>
-            confirming
-              ? remove.mutate(resume.id, { onSuccess: () => router.push('/resumes') })
-              : setConfirming(true)
-          }
-        >
-          <Trash2 aria-hidden="true" />
-          {confirming ? 'Confirmar' : 'Apagar'}
-        </Button>
+        <ConfirmDelete
+          label="Apagar"
+          title="Apagar este currículo?"
+          description="Só esta versão é apagada, e não dá para recuperar. Gerar outra cobra de novo na sua conta da OpenAI."
+          confirmLabel="Apagar"
+          pendingLabel="Apagando…"
+          pending={remove.isPending}
+          error={remove.error ? resumeErrorMessage(remove.error) : undefined}
+          onConfirm={async () => {
+            try {
+              await remove.mutateAsync(resume.id)
+            } catch {
+              return false // shown in the dialog from remove.error
+            }
+            router.push('/resumes')
+            return true
+          }}
+        />
       </div>
       {error ? <FormMessage error={resumeErrorMessage(error)} /> : null}
     </div>

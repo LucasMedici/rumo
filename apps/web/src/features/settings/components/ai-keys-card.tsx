@@ -1,8 +1,9 @@
 'use client'
 
 import type { AiConnection, AiProvider } from '@rumo/contracts'
-import { ExternalLink, KeyRound, Trash2 } from 'lucide-react'
+import { ExternalLink, KeyRound } from 'lucide-react'
 import { useState } from 'react'
+import { ConfirmDelete } from '@/components/confirm-delete'
 import { FormField } from '@/components/form/form-field'
 import { FormMessage } from '@/components/form/form-message'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -184,8 +185,7 @@ function ConnectedDetails({
   const models = useAiModels(PROVIDER, true)
   const setModel = useUpdateAi(PROVIDER)
   const remove = useRemoveAi(PROVIDER)
-  const [confirmingRemove, setConfirmingRemove] = useState(false)
-  const error = models.error ?? setModel.error ?? remove.error
+  const error = models.error ?? setModel.error
 
   return (
     <div className="grid gap-4">
@@ -243,14 +243,21 @@ function ConnectedDetails({
       ) : null}
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          variant={confirmingRemove ? 'destructive' : 'ghost'}
-          disabled={remove.isPending}
-          onClick={() => (confirmingRemove ? remove.mutate() : setConfirmingRemove(true))}
-        >
-          <Trash2 aria-hidden="true" />
-          {confirmingRemove ? 'Confirmar remoção' : 'Remover chave'}
-        </Button>
+        <ConfirmDelete
+          label="Remover chave"
+          title="Remover a chave da OpenAI?"
+          description="O Rumo apaga a chave, o modelo escolhido e os preços. Para gerar currículos de novo, você vai precisar da chave completa. Os currículos prontos continuam aqui."
+          confirmLabel="Remover"
+          pendingLabel="Removendo…"
+          pending={remove.isPending}
+          error={remove.error ? aiErrorMessage(remove.error) : undefined}
+          onConfirm={() =>
+            remove.mutateAsync().then(
+              () => true,
+              () => false,
+            )
+          }
+        />
         <Button variant="outline" onClick={onReplace}>
           Trocar chave
         </Button>

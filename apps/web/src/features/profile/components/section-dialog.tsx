@@ -1,8 +1,8 @@
 'use client'
 
 import type { UpdateProfileInput } from '@rumo/contracts'
-import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { ConfirmDelete } from '@/components/confirm-delete'
 import { FormMessage } from '@/components/form/form-message'
 import { Button } from '@/components/ui/button'
 import {
@@ -52,7 +52,7 @@ type Props = {
   children: React.ReactNode
 }
 
-/** The dialog every profile section edits in: form, "Excluir" (two clicks), Cancelar/Salvar. */
+/** The dialog every profile section edits in: form, "Excluir" (asks first), Cancelar/Salvar. */
 export function SectionDialog({
   open,
   onOpenChange,
@@ -66,15 +66,8 @@ export function SectionDialog({
   wide,
   children,
 }: Props) {
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
-
-  function close(next: boolean) {
-    if (!next) setConfirmingDelete(false)
-    onOpenChange(next)
-  }
-
   return (
-    <Dialog open={open} onOpenChange={close}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn('max-h-[90dvh] overflow-y-auto', wide ? 'sm:max-w-2xl' : 'sm:max-w-xl')}
       >
@@ -87,30 +80,32 @@ export function SectionDialog({
           noValidate
           onSubmit={async (event) => {
             event.preventDefault()
-            if (await onSubmit(new FormData(event.currentTarget))) close(false)
+            if (await onSubmit(new FormData(event.currentTarget))) onOpenChange(false)
           }}
         >
           <FormMessage error={error} />
           {children}
           <DialogFooter className="sm:justify-between">
             {onDelete ? (
-              <Button
-                type="button"
-                variant={confirmingDelete ? 'destructive' : 'ghost'}
-                disabled={pending}
-                onClick={async () => {
-                  if (!confirmingDelete) return setConfirmingDelete(true)
-                  if (await onDelete()) close(false)
+              <ConfirmDelete
+                label={deleteLabel}
+                title={`${deleteLabel}?`}
+                description="Sai do seu Perfil e não entra nos próximos currículos. Os que você já gerou não mudam."
+                confirmLabel="Excluir"
+                pendingLabel="Excluindo…"
+                pending={pending}
+                error={error}
+                onConfirm={async () => {
+                  const deleted = await onDelete()
+                  if (deleted) onOpenChange(false)
+                  return deleted
                 }}
-              >
-                <Trash2 aria-hidden="true" />
-                {confirmingDelete ? 'Confirmar exclusão' : deleteLabel}
-              </Button>
+              />
             ) : (
               <span />
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button type="button" variant="outline" onClick={() => close(false)}>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={pending}>

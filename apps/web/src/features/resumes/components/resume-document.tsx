@@ -1,21 +1,33 @@
-import { type ResumeContent, type ResumeLanguage, skillName } from '@rumo/contracts'
+import {
+  displayUrl,
+  experiencePlace,
+  formatResumeMonth,
+  formatResumePeriod,
+  RESUME_TEXTS,
+  type ResumeContent,
+  type ResumeLanguage,
+  resumeContacts,
+  skillName,
+} from '@rumo/contracts'
 import type { ReactNode } from 'react'
-import { displayUrl } from '@/features/profile/format'
-import { experiencePlace, formatResumeMonth, formatResumePeriod, RESUME_TEXTS } from '../format'
+
+/** The items with a key made of their text: edited resumes can repeat a text. */
+function withKeys<T>(items: T[], textOf: (item: T) => string): { key: string; item: T }[] {
+  const seen = new Map<string, number>()
+  return items.map((item) => {
+    const text = textOf(item)
+    const count = (seen.get(text) ?? 0) + 1
+    seen.set(text, count)
+    return { key: `${text}#${count}`, item }
+  })
+}
 
 type Props = { content: ResumeContent; language: ResumeLanguage }
 
-/** The resume as a document, in its own language (the base of the PDF export, later). */
+/** The resume as a document, in its own language (the PDF, made by the API, has the same texts). */
 export function ResumeDocument({ content, language }: Props) {
   const texts = RESUME_TEXTS[language]
-  const contacts = [
-    content.location,
-    content.contact.email,
-    content.contact.phone,
-    content.contact.linkedinUrl && displayUrl(content.contact.linkedinUrl),
-    content.contact.githubUrl && displayUrl(content.contact.githubUrl),
-    content.contact.websiteUrl && displayUrl(content.contact.websiteUrl),
-  ].filter((entry): entry is string => Boolean(entry))
+  const contacts = resumeContacts(content)
 
   return (
     <article
@@ -43,37 +55,41 @@ export function ResumeDocument({ content, language }: Props) {
       {content.experiences.length > 0 ? (
         <Section title={texts.experience}>
           <div className="grid gap-5">
-            {content.experiences.map((experience) => {
-              const place = experiencePlace(experience, language)
-              return (
-                <div key={`${experience.company}-${experience.startDate}`} className="grid gap-1.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                    <h4 className="font-medium">
-                      {experience.title}
-                      <span className="font-normal text-muted-foreground">
-                        {' · '}
-                        {experience.company}
+            {withKeys(content.experiences, (entry) => `${entry.company}-${entry.startDate}`).map(
+              ({ key, item: experience }) => {
+                const place = experiencePlace(experience, language)
+                return (
+                  <div key={key} className="grid gap-1.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                      <h4 className="font-medium">
+                        {experience.title}
+                        <span className="font-normal text-muted-foreground">
+                          {' · '}
+                          {experience.company}
+                        </span>
+                      </h4>
+                      <span className="text-muted-foreground text-xs tabular-nums">
+                        {formatResumePeriod(experience.startDate, experience.endDate, language, {
+                          current: true,
+                        })}
                       </span>
-                    </h4>
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {formatResumePeriod(experience.startDate, experience.endDate, language, {
-                        current: true,
-                      })}
-                    </span>
+                    </div>
+                    {place ? <p className="text-muted-foreground text-xs">{place}</p> : null}
+                    {experience.highlights.length > 0 ? (
+                      <ul className="grid list-disc gap-1 pl-5 marker:text-muted-foreground">
+                        {withKeys(experience.highlights, String).map(
+                          ({ key: line, item: highlight }) => (
+                            <li key={line} className="text-pretty">
+                              {highlight}
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    ) : null}
                   </div>
-                  {place ? <p className="text-muted-foreground text-xs">{place}</p> : null}
-                  {experience.highlights.length > 0 ? (
-                    <ul className="grid list-disc gap-1 pl-5 marker:text-muted-foreground">
-                      {experience.highlights.map((highlight) => (
-                        <li key={highlight} className="text-pretty">
-                          {highlight}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              )
-            })}
+                )
+              },
+            )}
           </div>
         </Section>
       ) : null}
@@ -87,8 +103,8 @@ export function ResumeDocument({ content, language }: Props) {
       {content.projects.length > 0 ? (
         <Section title={texts.projects}>
           <div className="grid gap-3">
-            {content.projects.map((project) => (
-              <div key={project.name} className="grid gap-0.5">
+            {withKeys(content.projects, (entry) => entry.name).map(({ key, item: project }) => (
+              <div key={key} className="grid gap-0.5">
                 <h4 className="font-medium">
                   {project.name}
                   {project.url ? (
@@ -108,24 +124,23 @@ export function ResumeDocument({ content, language }: Props) {
       {content.education.length > 0 ? (
         <Section title={texts.education}>
           <div className="grid gap-3">
-            {content.education.map((entry) => {
-              const course = [entry.degree, entry.field].filter(Boolean).join(', ')
-              const period = formatResumePeriod(entry.startDate, entry.endDate, language)
-              return (
-                <div
-                  key={`${entry.institution}-${entry.startDate}`}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4"
-                >
-                  <p>
-                    <span className="font-medium">{entry.institution}</span>
-                    {course ? <span className="text-muted-foreground"> · {course}</span> : null}
-                  </p>
-                  {period ? (
-                    <span className="text-muted-foreground text-xs tabular-nums">{period}</span>
-                  ) : null}
-                </div>
-              )
-            })}
+            {withKeys(content.education, (entry) => entry.institution).map(
+              ({ key, item: entry }) => {
+                const course = [entry.degree, entry.field].filter(Boolean).join(', ')
+                const period = formatResumePeriod(entry.startDate, entry.endDate, language)
+                return (
+                  <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <p>
+                      <span className="font-medium">{entry.institution}</span>
+                      {course ? <span className="text-muted-foreground"> · {course}</span> : null}
+                    </p>
+                    {period ? (
+                      <span className="text-muted-foreground text-xs tabular-nums">{period}</span>
+                    ) : null}
+                  </div>
+                )
+              },
+            )}
           </div>
         </Section>
       ) : null}
@@ -133,11 +148,8 @@ export function ResumeDocument({ content, language }: Props) {
       {content.certifications.length > 0 ? (
         <Section title={texts.certifications}>
           <ul className="grid gap-1">
-            {content.certifications.map((entry) => (
-              <li
-                key={`${entry.name}-${entry.issuedAt}`}
-                className="flex flex-wrap items-baseline justify-between gap-x-4"
-              >
+            {withKeys(content.certifications, (entry) => entry.name).map(({ key, item: entry }) => (
+              <li key={key} className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <span>
                   <span className="font-medium">{entry.name}</span>
                   {entry.issuer ? (

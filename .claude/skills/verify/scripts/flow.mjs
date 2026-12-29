@@ -1,5 +1,7 @@
 /** Rumo's main flow, clicked like a user would. Each step says what the user should see. */
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
@@ -28,7 +30,13 @@ const PRIVATE_API = [
 const VALID_KEY = 'sk-proj-verify-valid-key-0001'
 const NODE_JOB = 'Senior Backend Engineer (Node.js)'
 const PYTHON_JOB = 'Backend Developer Python'
+const NODE_COMPANY = 'Acme Verify'
 const OTHER_JOB = 'Desenvolvedor Backend Node.js Pleno'
+
+/** Reads the exported resume like a tracking system does (a test dependency of the API). */
+const pdfReader = createRequire(
+  new URL('../../../../apps/api/package.json', import.meta.url),
+).resolve('pdfjs-dist/legacy/build/pdf.mjs')
 
 export async function runFlow({ chromium, web, api, users, password, out, apiLog }) {
   const browser = await chromium.launch()
@@ -388,6 +396,142 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
     await visible(page.locator('main').getByText('Ana Verify'))
   })
 
+  console.log('\nEditar, finalizar e baixar o currículo')
+  const main = page.locator('main')
+  /** Calls the API as the account signed in on `target`; the token comes from the page's own call. */
+  async function callAs(target, method, path, body) {
+    const request = target.waitForRequest((sent) => sent.url().startsWith(`${api}/resumes`))
+    await target.goto('/resumes')
+    const { authorization } = await (await request).allHeaders()
+    return fetch(`${api}${path}`, {
+      method,
+      headers: { authorization, ...(body && { 'content-type': 'application/json' }) },
+      ...(body && { body: JSON.stringify(body) }),
+    })
+  }
+  await step('nasce rascunho e o PDF só libera depois de finalizar', async () => {
+    await visible(main.getByText('Rascunho', { exact: true }))
+    assert.ok(await button('Baixar PDF').isDisabled(), 'baixou sem finalizar')
+    assert.equal((await callAs(page, 'GET', `${resumePath}/pdf`)).status, 409)
+    await page.goto(resumePath)
+  })
+  await step('erro na edição aparece no campo e nada é salvo', async () => {
+    await button('Editar').click()
+    await field('fullName').fill('')
+    await button('Salvar').click()
+    await visible(page.getByText('Informe o nome.'))
+    await page.screenshot({ path: join(out, 'tela-curriculo-editar.png'), fullPage: true })
+    await field('fullName').fill('Ana Verify')
+  })
+  await step('edita textos, tópicos e competências', async () => {
+    await field('summary').fill('Integração de sistemas, eficiência e 45% menos filas.')
+    await button('Adicionar tópico').click()
+    const topics = page.locator('textarea[name^="experiences.0.highlights."]')
+    const last = (await topics.count()) - 1
+    await topics.nth(last).fill('Tópico novo da Ana')
+    for (let index = last; index > 0; index--) await button(`Subir tópico ${index + 1}`).click()
+    assert.equal(await topics.first().inputValue(), 'Tópico novo da Ana')
+    await page.getByLabel('Nova competência').fill('Comunicação')
+    await page.getByLabel('Nova competência').press('Enter')
+    await visible(main.getByText('Comunicação', { exact: true }))
+  })
+  await step('sair da página e voltar mantém a edição; recarregar avisa', async () => {
+    await shown(page.getByRole('link', { name: 'Currículos', exact: true }))
+      .first()
+      .click()
+    await visible(heading('Currículos'))
+    await shown(page.locator(`a[href="${resumePath}"]`))
+      .first()
+      .click()
+    await visible(field('summary'))
+    assert.match(await field('summary').inputValue(), /45% menos filas/)
+    const asked = page.waitForEvent('dialog')
+    const reload = page.reload().catch(() => {})
+    const dialog = await asked
+    assert.equal(dialog.type(), 'beforeunload')
+    await dialog.dismiss()
+    await reload
+    await visible(field('summary'))
+  })
+  await step('salva a edição', async () => {
+    await button('Salvar').click()
+    await visible(main.getByText(/Editado por você/))
+    await visible(main.getByText('Tópico novo da Ana'))
+    await page.reload()
+    await visible(main.getByText('Tópico novo da Ana'))
+  })
+  await step('finalizar avisa do número que não está no Perfil, sem bloquear', async () => {
+    await button('Finalizar').click()
+    const dialog = page.getByRole('dialog')
+    await visible(dialog.getByText(/o número 45 não está no seu Perfil/))
+    await page.waitForTimeout(300) // opening animation
+    await page.screenshot({ path: join(out, 'tela-curriculo-finalizar.png') })
+    await button('Finalizar currículo', dialog).click()
+    await gone(dialog)
+    await visible(main.getByText('Finalizado', { exact: true }))
+    await page.waitForTimeout(300) // the buttons fade in
+    await page.screenshot({ path: join(out, 'tela-curriculo-finalizado.png'), fullPage: true })
+  })
+  await step('baixa o PDF, com nome certo e texto legível por máquina', async () => {
+    const started = page.waitForEvent('download')
+    await button('Baixar PDF').click()
+    const download = await started
+    const file = join(out, 'curriculo.pdf')
+    await download.saveAs(file)
+    assert.equal(download.suggestedFilename(), `Ana Verify - ${NODE_JOB} - ${NODE_COMPANY}.pdf`)
+    const { getDocument } = await import(pdfReader)
+    const pdf = await getDocument({ data: new Uint8Array(await readFile(file)), verbosity: 0 })
+      .promise
+    let text = ''
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const { items } = await (await pdf.getPage(number)).getTextContent()
+      text += items.map((item) => item.str + (item.hasEOL ? ' ' : '')).join('')
+    }
+    const order = [
+      'Ana Verify',
+      'eficiência e 45% menos filas',
+      'Tópico novo da Ana',
+      'Comunicação',
+    ]
+    const found = order.map((part) => text.indexOf(part))
+    assert.ok(
+      found.every((at, index) => at > (found[index - 1] ?? -1)),
+      `ordem no PDF: ${found}`,
+    )
+  })
+  await step('editar um finalizado volta a rascunho, e "Voltar ao original" desfaz', async () => {
+    await button('Editar').click()
+    await field('headline').fill('Outro título')
+    await button('Salvar').click()
+    await visible(main.getByText('Rascunho', { exact: true }))
+    await button('Voltar ao original').click()
+    await button('Voltar ao original', page.getByRole('alertdialog')).click()
+    await gone(page.getByRole('alertdialog'))
+    await gone(main.getByText('Tópico novo da Ana'))
+    await gone(main.getByText(/Editado por você/))
+  })
+  await step('"Descartar alterações" pede confirmação e não salva', async () => {
+    await button('Editar').click()
+    await field('headline').fill('Título descartado')
+    await button('Descartar alterações').click()
+    await button('Descartar', page.getByRole('alertdialog')).click()
+    await visible(button('Editar'))
+    await gone(page.getByText('Título descartado'))
+  })
+  await step('no celular, o editor cabe na tela', async () => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: join(out, 'celular-curriculo.png'), fullPage: true })
+    await button('Editar').click()
+    await visible(field('fullName'))
+    await page.screenshot({ path: join(out, 'celular-curriculo-editar.png'), fullPage: true })
+    const extra = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    assert.ok(extra <= 0, `sobra ${extra}px na largura`)
+    await button('Cancelar').click()
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
   console.log('\nTelas e celular')
   await step('todas as páginas do menu abrem sem erro', async () => {
     for (const [path, title] of PAGES) {
@@ -490,6 +634,27 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
       const answer = other.waitForResponse((response) => response.url() === `${api}${jobPath}`)
       await other.goto(jobPath)
       assert.equal((await answer).status(), 404, 'a vaga de outra conta abriu')
+    },
+    other,
+  )
+  await step(
+    'não edita, finaliza nem baixa o currículo da primeira',
+    async () => {
+      const own = await callAs(page, 'GET', resumePath)
+      assert.equal(own.status, 200)
+      const { content } = await own.json()
+      assert.equal((await callAs(page, 'POST', `${resumePath}/finalize`)).status, 200)
+      for (const [method, path, body] of [
+        ['PATCH', resumePath, { content }],
+        ['POST', `${resumePath}/restore`],
+        ['POST', `${resumePath}/finalize`],
+        ['GET', `${resumePath}/check`],
+        ['GET', `${resumePath}/pdf`],
+      ]) {
+        const { status } = await callAs(other, method, path, body)
+        assert.equal(status, 404, `${method} ${path} respondeu ${status}`)
+      }
+      assert.equal((await callAs(page, 'GET', `${resumePath}/pdf`)).status, 200)
     },
     other,
   )

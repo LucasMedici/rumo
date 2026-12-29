@@ -1,7 +1,7 @@
 'use client'
 
 import { Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +29,8 @@ type Props = {
   /** Deletes; resolves to false when it failed (the dialog stays open, with the error). */
   onConfirm: () => Promise<boolean>
   error?: string | undefined
+  /** Instead of the bin, when nothing is deleted for good. */
+  icon?: ReactNode
 }
 
 /** Delete button that says what will be lost and asks before deleting. */
@@ -41,13 +43,14 @@ export function ConfirmDelete({
   pending,
   onConfirm,
   error,
+  icon = <Trash2 aria-hidden="true" />,
 }: Props) {
   const [open, setOpen] = useState(false)
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button type="button" variant="ghost" disabled={pending} />}>
-        <Trash2 aria-hidden="true" />
+        {icon}
         {label}
       </AlertDialogTrigger>
       <AlertDialogContent>

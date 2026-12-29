@@ -25,6 +25,7 @@ const summary = {
   outputTokens: 900,
   costUsd: null,
   createdAt: '2026-12-22T12:00:00.000Z',
+  finalizedAt: null,
 }
 const resume = {
   ...summary,
@@ -43,6 +44,7 @@ const resume = {
   },
   notes: [],
   corrections: [],
+  edited: false,
 }
 
 function setup() {
@@ -50,6 +52,11 @@ function setup() {
     generate: vi.fn(async () => resume),
     list: vi.fn(async () => ({ items: [summary] })),
     get: vi.fn(async () => resume),
+    update: vi.fn(async () => resume),
+    restore: vi.fn(async () => resume),
+    check: vi.fn(async () => ({ warnings: [] })),
+    finalize: vi.fn(async () => resume),
+    pdf: vi.fn(async () => Buffer.from('%PDF-1.7')),
     remove: vi.fn(async () => {}),
   }
   const usersService = { syncFromIdentity: vi.fn(async () => ({}) as never) }
@@ -142,5 +149,81 @@ describe('resumes routes', () => {
     }
     expect(codes.slice(0, 10).every((code) => code === 201)).toBe(true)
     expect(codes[10]).toBe(429)
+  })
+
+  it('every route of a resume requires authentication', async () => {
+    const { app, service } = setup()
+    const url = `/resumes/${RESUME_ID}`
+    for (const [method, path] of [
+      ['GET', url],
+      ['PATCH', url],
+      ['POST', `${url}/restore`],
+      ['GET', `${url}/check`],
+      ['POST', `${url}/finalize`],
+      ['GET', `${url}/pdf`],
+      ['DELETE', url],
+    ] as const) {
+      const response = await app.inject({ method, url: path })
+      expect(response.statusCode, `${method} ${path}`).toBe(401)
+    }
+    expect(service.pdf).not.toHaveBeenCalled()
+  })
+
+  it('PATCH saves the edited content, on one line and trimmed', async () => {
+    const { app, service } = setup()
+    const content = { ...resume.content, fullName: ' Pessoa\u0000\n Teste ', headline: '  ' }
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/resumes/${RESUME_ID}`,
+      headers: AUTH,
+      payload: { content },
+    })
+    expect(response.statusCode).toBe(200)
+    expect(service.update).toHaveBeenCalledWith(USER_ID, RESUME_ID, {
+      content: { ...resume.content, fullName: 'Pessoa Teste', headline: null },
+    })
+  })
+
+  it('PATCH refuses a resume without a name, bad links and swapped dates (400)', async () => {
+    const { app, service } = setup()
+    const base = { ...resume.content, fullName: 'Pessoa Teste' }
+    const job = {
+      title: 'Dev',
+      company: 'Acme',
+      location: null,
+      workMode: null,
+      startDate: '2024-01',
+      endDate: '2023-01',
+      highlights: [],
+    }
+    for (const content of [
+      { ...base, fullName: '' },
+      { ...base, contact: { ...base.contact, websiteUrl: 'javascript:alert(1)' } },
+      { ...base, experiences: [job] },
+      { ...base, skills: ['nodejs', 'nodejs'] },
+    ]) {
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/resumes/${RESUME_ID}`,
+        headers: AUTH,
+        payload: { content },
+      })
+      expect(response.statusCode).toBe(400)
+    }
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it('GET pdf downloads a file nobody caches', async () => {
+    const { app, service } = setup()
+    const response = await app.inject({
+      method: 'GET',
+      url: `/resumes/${RESUME_ID}/pdf`,
+      headers: AUTH,
+    })
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['content-type']).toBe('application/pdf')
+    expect(response.headers['cache-control']).toBe('private, no-store')
+    expect(response.rawPayload.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(service.pdf).toHaveBeenCalledWith(USER_ID, RESUME_ID)
   })
 })

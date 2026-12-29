@@ -154,6 +154,10 @@ model Resume {
   language     ResumeLanguage
   /// The resume (contracts' resumeContentSchema)
   content      Json
+  /// The content as generated, kept from the first edit on; null while it was never edited
+  originalContent Json? @map("original_content")
+  /// When the user said it is ready (needed for the PDF); null = draft. Editing makes it a draft again
+  finalizedAt  DateTime?      @map("finalized_at") @db.Timestamptz(6)
   /// What the AI emphasized and why, for the user
   notes        Json           @default("[]")
   /// AI text discarded because the profile doesn't support it

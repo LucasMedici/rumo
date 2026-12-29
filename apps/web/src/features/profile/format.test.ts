@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  displayUrl,
   formatDuration,
   formatNationalPhone,
   formatPeriod,
@@ -62,12 +61,6 @@ describe('parseLines', () => {
     expect(
       parseLines('• Liderei a migração\n\n- Reduzi custos em 30%\n1. Mentorei 3 devs\n  '),
     ).toEqual(['Liderei a migração', 'Reduzi custos em 30%', 'Mentorei 3 devs'])
-  })
-})
-
-describe('displayUrl', () => {
-  it('drops the protocol, "www." and the trailing slash', () => {
-    expect(displayUrl('https://www.linkedin.com/in/fulano/')).toBe('linkedin.com/in/fulano')
   })
 })
 

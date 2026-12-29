@@ -1,9 +1,9 @@
 import type { Profile, ResumeContent, ResumeCorrection, ResumeLanguage } from '@rumo/contracts'
 import { z } from 'zod'
+import { profileClaims } from './claims.js'
 import {
   findInvention,
   numberSet,
-  practicedTechnologies,
   seniorityChange,
   seniorityInvention,
   senioritySet,
@@ -86,29 +86,11 @@ export function assembleResume(
     return original
   }
 
-  // Technologies the user may claim in general texts: the ones they have experience with, the
-  // ones used in their jobs, and the ones in their projects and texts, except those they marked
-  // as "learning" or "want to learn" or only say they study ("Estudando Kafka" is not experience).
-  const usedAtWork = new Set<string>(profile.experiences.flatMap((entry) => entry.skills))
-  const studying = new Set<string>(
-    profile.skills
-      .filter((entry) => entry.level !== 'experienced' && !usedAtWork.has(entry.skill))
-      .map((entry) => entry.skill),
-  )
-  const claimable = new Set<string>([
-    ...profile.skills.filter((entry) => entry.level === 'experienced').map((entry) => entry.skill),
-    ...usedAtWork,
-    ...[
-      ...profile.projects.flatMap((entry) => entry.skills),
-      ...practicedTechnologies(profile.headline, profile.about),
-    ].filter((skill) => !studying.has(skill)),
-  ])
-
-  // The seniority the profile shows (its titles, headline and about).
-  const profileSeniority = senioritySet(
-    [profile.headline, ...profile.experiences.map((entry) => entry.title)],
-    [profile.about],
-  )
+  const {
+    claimable,
+    seniority: profileSeniority,
+    numbers: profileNumbers,
+  } = profileClaims(profile, now)
 
   // Headline: the profile's, translated/adapted.
   let headline = textOrNull(profile.headline)
@@ -127,13 +109,6 @@ export function assembleResume(
   }
 
   // Summary: sentence by sentence, any number from the profile (or the years of experience).
-  const profileNumbers = numberSet(
-    profile.headline,
-    profile.about,
-    years?.toString(),
-    ...profile.experiences.flatMap((entry) => [entry.title, ...experienceSources(entry)]),
-    ...profile.projects.map((entry) => entry.description),
-  )
   const sentences = clean(ai.summary, 1_500)
     .split(/(?<=[.!?])\s+/)
     .filter(Boolean)

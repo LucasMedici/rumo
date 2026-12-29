@@ -103,11 +103,6 @@ export function textOrNull(value: FormDataEntryValue | null): string | null {
   return text ? text : null
 }
 
-/** "https://www.linkedin.com/in/fulano/" → "linkedin.com/in/fulano". */
-export function displayUrl(url: string): string {
-  return url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
-}
-
 const categoryOf = new Map<string, SkillCategory>(
   skillCatalog.map((skill) => [skill.slug, skill.category]),
 )

@@ -1,15 +1,24 @@
 'use client'
 
 import type { Resume } from '@rumo/contracts'
-import { ArrowLeft, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowLeft, Download, Pencil, RefreshCw, ShieldCheck, Sparkles, Undo2 } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
+import { useSyncExternalStore } from 'react'
 import { ConfirmDelete } from '@/components/confirm-delete'
 import { FormMessage } from '@/components/form/form-message'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDeleteResume, useGenerateResume, useJobGeneration, useResume } from '../api'
+import {
+  useDeleteResume,
+  useDownloadResume,
+  useGenerateResume,
+  useJobGeneration,
+  useRestoreResume,
+  useResume,
+  useUpdateResume,
+} from '../api'
 import {
   CHECK_LIMITS,
   CORRECTION_SECTION_LABELS,
@@ -19,7 +28,11 @@ import {
   RESUME_LANGUAGE_LABELS,
   resumeErrorMessage,
 } from '../format'
+import { resumeDrafts } from '../resume-drafts'
+import { FinalizeDialog } from './finalize-dialog'
 import { ResumeDocument } from './resume-document'
+import { ResumeEditor } from './resume-editor'
+import { ResumeStatus } from './resume-status'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -27,6 +40,18 @@ const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyl
 export function ResumeView() {
   const { id } = useParams<{ id: string }>()
   const { data: resume, isPending, error } = useResume(id)
+  const draft = useSyncExternalStore(
+    resumeDrafts.subscribe,
+    () => resumeDrafts.get(id),
+    () => undefined,
+  )
+  const update = useUpdateResume(id)
+  const edit = () => {
+    if (!resume) return
+    update.reset()
+    resumeDrafts.start(id, resume.content)
+    window.scrollTo({ top: 0 })
+  }
 
   if (isPending) {
     return (
@@ -37,7 +62,7 @@ export function ResumeView() {
     )
   }
 
-  if (error) {
+  if (!resume) {
     return (
       <div className="rounded-xl border border-dashed p-10 text-center">
         <h1 className="font-medium">Currículo não encontrado</h1>
@@ -72,6 +97,9 @@ export function ResumeView() {
             Currículo para {resume.jobTitle}
           </h1>
           <p className="mt-1 text-muted-foreground">
+            <span className="mr-2 inline-flex align-text-bottom">
+              <ResumeStatus resume={resume} />
+            </span>
             {resume.jobId ? (
               <Link
                 href={`/jobs/${resume.jobId}`}
@@ -86,13 +114,35 @@ export function ResumeView() {
             {RESUME_LANGUAGE_LABELS[resume.language]}
             {' · '}
             {dateTime.format(new Date(resume.createdAt))}
+            {resume.edited ? ' · Editado por você' : null}
           </p>
         </div>
-        <ResumeActions resume={resume} />
+        {draft ? null : <ResumeActions resume={resume} onEdit={edit} />}
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <ResumeDocument content={resume.content} language={resume.language} />
+        {draft ? (
+          <ResumeEditor
+            draft={draft}
+            language={resume.language}
+            changed={resumeDrafts.changed(id)}
+            finalized={resume.finalizedAt !== null}
+            pending={update.isPending}
+            error={update.error ? resumeErrorMessage(update.error) : undefined}
+            onChange={(change) => resumeDrafts.update(id, change)}
+            onSave={(input) =>
+              update.mutate(input, {
+                onSuccess: () => {
+                  resumeDrafts.finish(id)
+                  window.scrollTo({ top: 0 })
+                },
+              })
+            }
+            onCancel={() => resumeDrafts.finish(id)}
+          />
+        ) : (
+          <ResumeDocument content={resume.content} language={resume.language} />
+        )}
         <aside className="grid gap-4 lg:sticky lg:top-4">
           <Notes notes={resume.notes} />
           <Corrections resume={resume} />
@@ -103,20 +153,64 @@ export function ResumeView() {
   )
 }
 
-function ResumeActions({ resume }: { resume: Resume }) {
+function ResumeActions({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
   const router = useRouter()
   const generate = useGenerateResume()
   // Also busy when the generation was started on the job's own page.
   const { pending: generating } = useJobGeneration(resume.jobId)
   const remove = useDeleteResume()
-  const { error } = generate
+  const restore = useRestoreResume()
+  const download = useDownloadResume()
+  const finalized = resume.finalizedAt !== null
+  const error = generate.error ?? download.error
 
   return (
-    <div className="grid justify-items-end gap-2">
+    <div className="grid gap-2 sm:justify-items-end">
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={onEdit}>
+          <Pencil aria-hidden="true" />
+          Editar
+        </Button>
+        {finalized ? null : <FinalizeDialog resume={resume} onEdit={onEdit} />}
+        <Button
+          variant={finalized ? 'default' : 'outline'}
+          disabled={!finalized || download.isPending}
+          aria-describedby={finalized ? undefined : 'pdf-hint'}
+          onClick={() => download.mutate(resume)}
+        >
+          <Download aria-hidden="true" />
+          {download.isPending ? 'Baixando…' : 'Baixar PDF'}
+        </Button>
+      </div>
+      {finalized ? null : (
+        <p id="pdf-hint" className="text-muted-foreground text-xs">
+          Finalize o currículo para baixar o PDF.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 sm:justify-end">
+        {resume.edited ? (
+          <ConfirmDelete
+            icon={<Undo2 aria-hidden="true" />}
+            label="Voltar ao original"
+            title="Voltar ao texto original?"
+            description="O currículo volta a ser como a IA gerou, sem custo. Tudo o que você editou nele se perde."
+            confirmLabel="Voltar ao original"
+            pendingLabel="Voltando…"
+            pending={restore.isPending}
+            error={restore.error ? resumeErrorMessage(restore.error) : undefined}
+            onConfirm={async () => {
+              try {
+                await restore.mutateAsync(resume.id)
+              } catch {
+                return false // shown in the dialog from restore.error
+              }
+              return true
+            }}
+          />
+        ) : null}
         {resume.jobId ? (
           <Button
-            variant="outline"
+            variant="ghost"
             disabled={generating}
             onClick={() =>
               generate.mutate(

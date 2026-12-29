@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useResumes } from '../api'
 import { formatCost, RESUME_LANGUAGE_LABELS } from '../format'
+import { ResumeStatus } from './resume-status'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -74,6 +75,7 @@ export function ResumeList() {
                       {resume.costUsd !== null ? ` · ${formatCost(resume.costUsd)}` : null}
                     </p>
                   </div>
+                  <ResumeStatus resume={resume} />
                   <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
                 </CardContent>
               </Card>

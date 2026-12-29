@@ -82,7 +82,7 @@ São shadcn sobre **Base UI**, não Radix. Para um link com cara de botão:
 | `Badge` | `secondary` para um fato (senioridade, fonte); `outline` para estado neutro ("Encerrada") |
 | `Card` | Bloco de conteúdo ou formulário. `size="sm"` em coluna lateral |
 | `Dialog` | Formulário sem sair da tela |
-| `AlertDialog` | Confirmar algo que apaga dados, dizendo o que será perdido. **Nunca** um segundo clique no mesmo botão. Para um botão de apagar novo, use `ConfirmDelete` (`components/confirm-delete.tsx`) |
+| `AlertDialog` | Confirmar algo que apaga dados, dizendo o que será perdido. **Nunca** um segundo clique no mesmo botão. Para um botão de apagar novo, use `ConfirmDelete` (`components/confirm-delete.tsx`), com `icon` próprio quando desfaz em vez de apagar |
 | `DropdownMenu` | Escolher entre opções fora de formulário (status, ordem, filtros). Escolha única fecha ao escolher; múltipla continua aberta |
 | `Alert` | Mensagem dentro de cartão. Em formulário, use `FormMessage` |
 | `Switch` | Liga e desliga na hora, sem botão de salvar |
@@ -113,6 +113,9 @@ que já ligam tudo para leitor de tela.
 | `JobDetail` | O mesmo componente no painel de Descobrir e na página da vaga |
 | `TrackingPanel` | Status, anotações e histórico |
 | `SectionCard`, `SectionDialog`, `EmptySection` | Toda seção do Perfil |
+| `ResumeStatus` | "Rascunho" com borda, "Finalizado" preenchido |
+| `ResumeEditor` | O currículo em campos, na ordem do documento. Ordem por botões; Salvar fixo embaixo |
+| `ResumeDocument` | O currículo na tela. O PDF (`resume-pdf.ts`, na API) usa os mesmos textos, de `resume-format.ts` |
 | `UsageBar` | Verde, amarelo acima de 70%, vermelho no nível crítico |
 
 ## Padrões de tela

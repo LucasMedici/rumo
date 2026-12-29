@@ -1,106 +1,9 @@
-import type {
-  LanguageLevel,
-  ResumeContent,
-  ResumeCorrection,
-  ResumeLanguage,
-} from '@rumo/contracts'
+import type { ResumeCorrection, ResumeLanguage, ResumeWarning } from '@rumo/contracts'
 import { aiErrorMessage } from '../settings/ai-format'
 
 export const RESUME_LANGUAGE_LABELS: Record<ResumeLanguage, string> = {
   pt: 'Português',
   en: 'Inglês',
-}
-
-const LOCALES: Record<ResumeLanguage, string> = { pt: 'pt-BR', en: 'en-US' }
-
-/** The resume's own texts, in its language. */
-export const RESUME_TEXTS: Record<
-  ResumeLanguage,
-  {
-    summary: string
-    experience: string
-    skills: string
-    projects: string
-    education: string
-    certifications: string
-    languages: string
-    present: string
-    remote: string
-    levels: Record<LanguageLevel, string>
-  }
-> = {
-  pt: {
-    summary: 'Resumo',
-    experience: 'Experiência',
-    skills: 'Competências',
-    projects: 'Projetos',
-    education: 'Formação',
-    certifications: 'Certificações',
-    languages: 'Idiomas',
-    present: 'o momento',
-    remote: 'Remoto',
-    levels: {
-      basic: 'Básico',
-      intermediate: 'Intermediário',
-      advanced: 'Avançado',
-      fluent: 'Fluente',
-      native: 'Nativo',
-    },
-  },
-  en: {
-    summary: 'Summary',
-    experience: 'Experience',
-    skills: 'Skills',
-    projects: 'Projects',
-    education: 'Education',
-    certifications: 'Certifications',
-    languages: 'Languages',
-    present: 'Present',
-    remote: 'Remote',
-    levels: {
-      basic: 'Basic',
-      intermediate: 'Intermediate',
-      advanced: 'Advanced',
-      fluent: 'Fluent',
-      native: 'Native',
-    },
-  },
-}
-
-/** "mar. de 2024" / "Mar 2024". */
-export function formatResumeMonth(value: string, language: ResumeLanguage): string {
-  const [year, month] = value.split('-').map(Number)
-  return new Intl.DateTimeFormat(LOCALES[language], {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year ?? 2000, (month ?? 1) - 1, 1)))
-}
-
-/** "Mar 2021 – Present"; null without dates. */
-export function formatResumePeriod(
-  start: string | null,
-  end: string | null,
-  language: ResumeLanguage,
-  { current = false } = {},
-): string | null {
-  const from = start ? formatResumeMonth(start, language) : null
-  const to = end
-    ? formatResumeMonth(end, language)
-    : current
-      ? RESUME_TEXTS[language].present
-      : null
-  if (from && to) return `${from} – ${to}`
-  return from ?? to
-}
-
-/** Where an experience happened: its location, or "Remote" for remote jobs without one. */
-export function experiencePlace(
-  experience: ResumeContent['experiences'][number],
-  language: ResumeLanguage,
-): string | null {
-  if (experience.location) return experience.location
-  return experience.workMode === 'remote' ? RESUME_TEXTS[language].remote : null
 }
 
 const usd = new Intl.NumberFormat('pt-BR', {
@@ -127,6 +30,12 @@ export const CORRECTION_SECTION_LABELS: Record<ResumeCorrection['section'], stri
   project: 'Projeto',
   education: 'Formação',
   language: 'Idioma',
+}
+
+export const WARNING_SECTION_LABELS: Record<ResumeWarning['section'], string> = {
+  ...CORRECTION_SECTION_LABELS,
+  skills: 'Competências',
+  certification: 'Certificação',
 }
 
 const SENIORITY_WORDS: Record<string, string> = {
@@ -158,6 +67,22 @@ export function correctionReason(correction: ResumeCorrection): string {
   }
 }
 
+/** Why a text the user wrote deserves a second look, in plain words. */
+export function warningReason({ reason, term }: ResumeWarning): string {
+  switch (reason) {
+    case 'number':
+      return `o número ${term} não está no seu Perfil. Confere?`
+    case 'technology':
+      return `o seu Perfil não mostra experiência com ${term}. Confere?`
+    case 'seniority':
+      return `o seu Perfil não mostra ${SENIORITY_WORDS[term] ?? term}. Confere?`
+    case 'internship':
+      return 'deixou de dizer que era um estágio. É isso mesmo?'
+    case 'fact':
+      return `“${term}” não está no seu Perfil. Confere?`
+  }
+}
+
 /** pt-BR message for an error while generating or loading resumes. */
 export function resumeErrorMessage(error: unknown): string {
   const code =
@@ -169,8 +94,12 @@ export function resumeErrorMessage(error: unknown): string {
       return 'Não encontrado: pode ter sido apagado.'
     case 'RESUME_IN_PROGRESS':
       return 'Já há um currículo sendo gerado para esta vaga. Espere ele terminar.'
+    case 'RESUME_NOT_FINALIZED':
+      return 'Finalize o currículo antes de baixar o PDF.'
+    case 'RESUME_WITHOUT_NAME':
+      return 'O currículo está sem o seu nome. Preencha em Editar antes de finalizar.'
     case 'RATE_LIMITED':
-      return 'Muitas gerações seguidas. Espere um minuto e tente de novo.'
+      return 'Muitos pedidos seguidos. Espere um minuto e tente de novo.'
     default:
       return aiErrorMessage(error)
   }

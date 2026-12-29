@@ -16,18 +16,18 @@ possibilidade, não meta.
 - [ ] **Colocar as cinco telas no README**, em inglês e português, quando o app estabilizar: as telas ainda estão
   mudando. Usar dados fictícios. Os lugares e os nomes dos arquivos já estão marcados em comentários no README.
 
-## 2. Próxima entrega: currículo pronto para enviar
+## 2. Próxima entrega: currículo no padrão dos bons modelos de ATS
 
-Hoje o currículo é gerado, mas não dá para editar nem baixar.
+- [ ] **Remodelar como os currículos são gerados**, a partir de modelos que funcionam bem em ATS. O padrão atual foi
+  definido sem comparar com modelos de referência.
+  1. O usuário pesquisa bons modelos e envia. **Não começa antes disso.**
+  2. Comparar os modelos com o currículo atual: seções e ordem, tamanho, jeito de escrever os tópicos, visual do PDF.
+  3. Fechar juntos o que muda, e só então codar.
 
-- [ ] **Editar o texto** antes de exportar.
-- [ ] **Exportar em PDF**, num **padrão único e simples, amigável a ATS**: uma coluna, texto selecionável, sem
-  tabela, ícone ou foto.
+Continua valendo: nada inventado, uma coluna, texto selecionável, sem tabela, ícone ou foto.
 
-**A decidir no plano:**
-
-- PDF pela impressão do navegador (sem dependência nova) ou gerado na API (mais controle, mais peso).
-- A edição altera a versão ou cria outra? E o que foi editado passa pela checagem contra invenções?
+**A decidir no plano:** o que muda no texto que a IA escreve e o que muda só no PDF; se o padrão é o mesmo em português
+e em inglês; o que acontece com os currículos já gerados.
 
 ## 3. Depois: mock interviews
 
@@ -50,6 +50,9 @@ Não são tarefas. Viram tarefa se incomodarem no uso.
   descrição no Perfil; troca de "40 mil" por "40 million". A tela manda ler antes de enviar.
 - **Currículo, checagem rígida demais:** tecnologia citada só no "Sobre", junto de algo em estudo, não conta como
   experiência (marcar nas competências resolve); "2.0" e "2" contam como números diferentes.
+- **Currículo editado, rascunho em memória:** sair da conta ou fechar a página sem salvar perde a edição. O navegador
+  avisa ao fechar ou recarregar, mas não ao clicar em "Sair" (o mesmo vale para a anotação de vaga).
+- **PDF sem emoji:** a fonte não tem, então eles saem do arquivo.
 - **Geração que falha depois da resposta da IA** já foi cobrada, e o Rumo não mostra esse gasto.
 - **Banco fora do ar por mais de ~36 s durante uma busca:** ela fica aberta até reiniciar a API.
 - **Vaga repetida entre fontes:** em 2026-12-08, nenhuma das 230 vagas se repetia. Juntar só se começarem a aparecer
@@ -91,6 +94,9 @@ O passo a passo detalhado está no histórico: `git show 598fca1:docs/backlog.md
 | O currículo sai no idioma da vaga, com no máximo 15 competências | Pedido do usuário e ajuste do primeiro teste |
 | Vaga de site de carreira não expira pela idade | Só sai quando some da fonte ou vence |
 | Empresas acompanhadas de forma automática, sem tela própria | Decisão de 2026-12-03 |
+| Editar altera a mesma versão do currículo e guarda o texto da IA, para poder voltar | Uma lista de versões por edição só atrapalharia |
+| O texto editado é conferido, mas o aviso não bloqueia | A pessoa sabe coisas que não estão no Perfil |
+| Um padrão só de PDF, gerado na API, liberado depois de finalizar | Amigável a ATS, com o mesmo resultado em qualquer navegador |
 | Tema escuro único | Decisão de 2026-11-29 |
 
 **Fontes avaliadas e deixadas de fora:** Adzuna (paga), Y Combinator (3 vagas úteis em 4.311), Get on Board e
@@ -120,5 +126,6 @@ Os números são os das etapas citadas nas pesquisas.
 | — | Skill `verify`, documentos do projeto e janela única para apagar | 2026-12-29 |
 | — | Ajustes: cartão sem tecnologias, rascunho de anotação, menus, logo e botão "Fechar" | 2026-12-29 |
 | — | README refeito, em inglês e português, só com o que existe | 2026-12-29 |
+| — | Currículo: editar, finalizar com conferência e baixar em PDF | 2026-12-29 |
 
 A etapa 6 (juntar vagas repetidas) foi adiada; ver [Limites conhecidos](#limites-conhecidos).

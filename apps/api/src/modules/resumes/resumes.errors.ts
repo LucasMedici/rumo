@@ -13,3 +13,17 @@ export class ResumeInProgressError extends AppError {
     super('A resume for this job is already being generated', 409, 'RESUME_IN_PROGRESS')
   }
 }
+
+/** The PDF is only made from a resume the user said is ready. */
+export class ResumeNotFinalizedError extends AppError {
+  constructor() {
+    super('Finalize the resume before exporting it', 409, 'RESUME_NOT_FINALIZED')
+  }
+}
+
+/** A resume without a name can't be sent to anyone. */
+export class ResumeWithoutNameError extends AppError {
+  constructor() {
+    super('The resume needs a name before it is finalized', 422, 'RESUME_WITHOUT_NAME')
+  }
+}

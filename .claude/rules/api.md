@@ -40,7 +40,9 @@ Prisma direto, sem camada de repository.
 ## IA e currículos
 
 - Chamada paga nunca é repetida sozinha.
-- Fatos vêm do Perfil; texto da IA passa pela checagem em `resumes/domain/`.
+- Fatos vêm do Perfil; texto da IA passa pela checagem em `resumes/domain/`. Texto editado pela pessoa só gera
+  aviso (`check.ts`).
+- PDF (`resume-pdf.ts`): sem ligaduras na fonte. Com elas, há leitor que extrai "Certifed" de "Certified".
 
 ## Testes
 

@@ -1,9 +1,11 @@
 import {
   generateResumeSchema,
   listResumesQuerySchema,
+  resumeCheckSchema,
   resumeIdParamsSchema,
   resumeListResponseSchema,
   resumeSchema,
+  updateResumeSchema,
 } from '@rumo/contracts'
 import type { preValidationAsyncHookHandler } from 'fastify'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
@@ -12,7 +14,10 @@ import type { UsersService } from '../identity/users.service.js'
 import type { ResumesService } from './resumes.service.js'
 
 type Deps = {
-  resumesService: Pick<ResumesService, 'generate' | 'list' | 'get' | 'remove'>
+  resumesService: Pick<
+    ResumesService,
+    'generate' | 'list' | 'get' | 'update' | 'restore' | 'check' | 'finalize' | 'pdf' | 'remove'
+  >
   usersService: Pick<UsersService, 'syncFromIdentity'>
   requireAuth: preValidationAsyncHookHandler
 }
@@ -53,6 +58,54 @@ export const resumesRoutes =
       '/resumes/:id',
       { schema: { params: resumeIdParamsSchema, response: { 200: resumeSchema } } },
       async (request) => resumesService.get(getAuth(request).userId, request.params.id),
+    )
+
+    app.patch(
+      '/resumes/:id',
+      {
+        schema: {
+          params: resumeIdParamsSchema,
+          body: updateResumeSchema,
+          response: { 200: resumeSchema },
+        },
+      },
+      async (request) =>
+        resumesService.update(getAuth(request).userId, request.params.id, request.body),
+    )
+
+    app.post(
+      '/resumes/:id/restore',
+      { schema: { params: resumeIdParamsSchema, response: { 200: resumeSchema } } },
+      async (request) => resumesService.restore(getAuth(request).userId, request.params.id),
+    )
+
+    app.get(
+      '/resumes/:id/check',
+      { schema: { params: resumeIdParamsSchema, response: { 200: resumeCheckSchema } } },
+      async (request) => resumesService.check(getAuth(request).userId, request.params.id),
+    )
+
+    app.post(
+      '/resumes/:id/finalize',
+      { schema: { params: resumeIdParamsSchema, response: { 200: resumeSchema } } },
+      async (request) => resumesService.finalize(getAuth(request).userId, request.params.id),
+    )
+
+    app.get(
+      '/resumes/:id/pdf',
+      {
+        // Drawing a PDF costs more CPU than the other routes.
+        config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+        schema: { params: resumeIdParamsSchema },
+      },
+      async (request, reply) => {
+        const pdf = await resumesService.pdf(getAuth(request).userId, request.params.id)
+        return reply
+          .type('application/pdf')
+          .header('Content-Disposition', 'attachment; filename="resume.pdf"')
+          .header('Cache-Control', 'private, no-store')
+          .send(pdf)
+      },
     )
 
     app.delete(

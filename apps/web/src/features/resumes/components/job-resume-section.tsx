@@ -17,6 +17,7 @@ import {
   resumeErrorMessage,
 } from '../format'
 import { belongsToJob, type LanguageChoice, languageFor } from '../job-resume-state'
+import { ResumeStatus } from './resume-status'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -144,7 +145,10 @@ export function JobResumeSection({ job }: { job: JobDetail }) {
                         {version.costUsd !== null ? ` · ${formatCost(version.costUsd)}` : null}
                       </span>
                     </span>
-                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                    <span className="flex shrink-0 items-center gap-2">
+                      <ResumeStatus resume={version} />
+                      <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </span>
                   </Link>
                 </li>
               ))}

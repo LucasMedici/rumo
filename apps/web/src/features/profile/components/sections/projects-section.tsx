@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  displayUrl,
   type Profile,
   type Project,
   projectSchema,
@@ -14,7 +15,7 @@ import { TextareaField } from '@/components/form/textarea-field'
 import { Badge } from '@/components/ui/badge'
 import type { FieldErrors } from '@/features/jobs/form-errors'
 import { profileFieldErrors } from '../../form-errors'
-import { displayUrl, textOrNull } from '../../format'
+import { textOrNull } from '../../format'
 import { EmptySection, SectionCard, SectionItem } from '../section-card'
 import { SectionDialog, useSaveSection } from '../section-dialog'
 import { SkillPicker } from '../skill-picker'

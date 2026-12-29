@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Sobe uma cópia descartável do Rumo e testa o fluxo principal de ponta a ponta no navegador, como um usuário (entrar, Perfil, buscar vagas, triar, candidatar-se, importar, gerar currículo). Usar antes de dizer que uma mudança está pronta, ou quando pedirem para testar, verificar ou conferir se o app funciona.
+description: Sobe uma cópia descartável do Rumo e testa o fluxo principal de ponta a ponta no navegador, como um usuário (entrar, Perfil, buscar vagas, triar, candidatar-se, importar, gerar, editar e baixar currículo). Usar antes de dizer que uma mudança está pronta, ou quando pedirem para testar, verificar ou conferir se o app funciona.
 ---
 
 # Verify

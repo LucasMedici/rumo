@@ -1,10 +1,16 @@
 import { type JobDetail, type Profile, profileContactSchema } from '@rumo/contracts'
 import { describe, expect, it, vi } from 'vitest'
+import { Prisma as PrismaNamespace } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { NotFoundError } from '../../shared/errors.js'
 import { AiInvalidOutputError } from '../ai/ai.errors.js'
 import type { AiConnectionsService } from '../ai/ai-connections.service.js'
-import { ProfileIncompleteError, ResumeInProgressError } from './resumes.errors.js'
+import {
+  ProfileIncompleteError,
+  ResumeInProgressError,
+  ResumeNotFinalizedError,
+  ResumeWithoutNameError,
+} from './resumes.errors.js'
 import { ResumesService } from './resumes.service.js'
 
 const USER_ID = '7b0c5a1e-3f2d-4c8b-9a6e-1d2f3a4b5c6d'
@@ -80,6 +86,8 @@ function setup({ profileData = profile, output = answer as unknown } = {}) {
   const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
     id: '0193a0c0-0000-7000-8000-0000000000cc',
     createdAt: NOW,
+    finalizedAt: null,
+    originalContent: null,
     ...data,
   }))
   const db = {
@@ -203,5 +211,98 @@ describe('ResumesService read and remove', () => {
     expect(db.resume.findFirst).toHaveBeenCalledWith({ where: { id: 'x', userId: USER_ID } })
     await expect(service.remove(USER_ID, 'x')).rejects.toThrow(NotFoundError)
     expect(db.resume.deleteMany).toHaveBeenCalledWith({ where: { id: 'x', userId: USER_ID } })
+  })
+})
+
+describe('ResumesService edit, finalize and export', () => {
+  const ID = '0193a0c0-0000-7000-8000-0000000000cc'
+  const OTHER_USER = 'another-user'
+
+  /** A database with one resume, just generated. */
+  async function withResume(changes: { fullName?: string | null } = {}) {
+    const context = setup()
+    const generated = await context.service.generate(USER_ID, { jobId: JOB_ID, language: 'en' })
+    let row: Record<string, unknown> = {
+      ...generated,
+      content: { ...generated.content, ...changes },
+      createdAt: NOW,
+      finalizedAt: null,
+      originalContent: null,
+    }
+    type Where = { where: { id: string; userId: string } }
+    const mine = ({ where }: Where) => where.id === ID && where.userId === USER_ID
+    Object.assign(context.db.resume, {
+      findFirst: vi.fn(async (query: Where) => (mine(query) ? row : null)),
+      updateMany: vi.fn(async (query: Where & { data: Record<string, unknown> }) => {
+        if (!mine(query)) return { count: 0 }
+        const data = { ...query.data }
+        // Prisma.DbNull is read back as null.
+        if (data.originalContent === PrismaNamespace.DbNull) data.originalContent = null
+        row = { ...row, ...data }
+        return { count: 1 }
+      }),
+    })
+    return { ...context, content: generated.content }
+  }
+
+  it('keeps what was generated through several edits, and restores it', async () => {
+    const { service, content } = await withResume()
+    const first = await service.update(USER_ID, ID, {
+      content: { ...content, fullName: 'Um', summary: 'Primeira' },
+    })
+    expect(first.edited).toBe(true)
+    await service.update(USER_ID, ID, {
+      content: { ...content, fullName: 'Dois', summary: 'Segunda' },
+    })
+
+    const restored = await service.restore(USER_ID, ID)
+    expect(restored.content).toEqual(content)
+    expect(restored.edited).toBe(false)
+  })
+
+  it('exports only after finalizing, and editing makes it a draft again', async () => {
+    const { service, content } = await withResume()
+    await expect(service.pdf(USER_ID, ID)).rejects.toThrow(ResumeNotFinalizedError)
+
+    expect((await service.finalize(USER_ID, ID)).finalizedAt).toBe(NOW.toISOString())
+    expect((await service.pdf(USER_ID, ID)).subarray(0, 5).toString()).toBe('%PDF-')
+
+    const edited = await service.update(USER_ID, ID, { content: { ...content, fullName: 'Outro' } })
+    expect(edited.finalizedAt).toBeNull()
+    await expect(service.pdf(USER_ID, ID)).rejects.toThrow(ResumeNotFinalizedError)
+  })
+
+  it('does not finalize without a name', async () => {
+    const { service } = await withResume({ fullName: null })
+    await expect(service.finalize(USER_ID, ID)).rejects.toThrow(ResumeWithoutNameError)
+  })
+
+  it('checks only edited resumes, against the profile', async () => {
+    const { service, content } = await withResume()
+    expect(await service.check(USER_ID, ID)).toEqual({ warnings: [] })
+    await service.update(USER_ID, ID, {
+      content: { ...content, fullName: 'Pessoa Teste', summary: 'Aumentei a receita em 40%.' },
+    })
+    expect((await service.check(USER_ID, ID)).warnings).toEqual([
+      { section: 'summary', text: 'Aumentei a receita em 40%.', reason: 'number', term: '40' },
+    ])
+  })
+
+  it("does not touch or reveal another user's resume", async () => {
+    const { service, content, db } = await withResume()
+    await service.finalize(USER_ID, ID)
+    const input = { content: { ...content, fullName: 'Invasor' } }
+    for (const attempt of [
+      () => service.get(OTHER_USER, ID),
+      () => service.update(OTHER_USER, ID, input),
+      () => service.restore(OTHER_USER, ID),
+      () => service.check(OTHER_USER, ID),
+      () => service.finalize(OTHER_USER, ID),
+      () => service.pdf(OTHER_USER, ID),
+    ]) {
+      await expect(attempt()).rejects.toThrow(NotFoundError)
+    }
+    expect((await service.get(USER_ID, ID)).content.fullName).toBe('Pessoa Teste')
+    expect(db.resume.create).toHaveBeenCalledTimes(1)
   })
 })

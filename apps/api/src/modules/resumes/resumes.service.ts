@@ -2,12 +2,15 @@ import {
   type GenerateResumeInput,
   type ListResumesQuery,
   type Resume,
+  type ResumeCheck,
   type ResumeListResponse,
   type ResumeSummary,
   resumeContentSchema,
   resumeCorrectionSchema,
+  type UpdateResumeInput,
 } from '@rumo/contracts'
 import { z } from 'zod'
+import { Prisma as PrismaNamespace } from '../../generated/prisma/client.js'
 import type { Prisma } from '../../infra/prisma.js'
 import { NotFoundError } from '../../shared/errors.js'
 import { AiInvalidOutputError } from '../ai/ai.errors.js'
@@ -17,13 +20,20 @@ import type { JobsService } from '../jobs/jobs.service.js'
 import type { ProfileService } from '../profile/profile.service.js'
 import { readList } from '../profile/profile.service.js'
 import { aiResumeSchema, assembleResume } from './domain/assemble.js'
+import { checkEditedResume } from './domain/check.js'
 import {
   RESUME_JSON_SCHEMA,
   RESUME_MAX_OUTPUT_TOKENS,
   resumeInput,
   resumeInstructions,
 } from './domain/prompt.js'
-import { ProfileIncompleteError, ResumeInProgressError } from './resumes.errors.js'
+import { renderResumePdf } from './resume-pdf.js'
+import {
+  ProfileIncompleteError,
+  ResumeInProgressError,
+  ResumeNotFinalizedError,
+  ResumeWithoutNameError,
+} from './resumes.errors.js'
 
 type Deps = {
   prisma: Prisma
@@ -47,6 +57,7 @@ const summarySelect = {
   outputTokens: true,
   costUsd: true,
   createdAt: true,
+  finalizedAt: true,
 } as const
 
 type SummaryRow = {
@@ -61,17 +72,25 @@ type SummaryRow = {
   outputTokens: number
   costUsd: number | null
   createdAt: Date
+  finalizedAt: Date | null
+}
+
+type ResumeRow = SummaryRow & {
+  content: unknown
+  originalContent: unknown
+  notes: unknown
+  corrections: unknown
 }
 
 const toSummary = (row: SummaryRow): ResumeSummary => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
+  finalizedAt: row.finalizedAt?.toISOString() ?? null,
 })
 
-const toResume = (
-  row: SummaryRow & { content: unknown; notes: unknown; corrections: unknown },
-): Resume => ({
+const toResume = ({ originalContent, ...row }: ResumeRow): Resume => ({
   ...toSummary(row),
+  edited: originalContent !== null,
   content: resumeContentSchema.parse(row.content),
   notes: readList(z.string(), row.notes),
   corrections: readList(resumeCorrectionSchema, row.corrections),
@@ -177,9 +196,76 @@ export class ResumesService {
   }
 
   async get(userId: string, id: string): Promise<Resume> {
+    return toResume(await this.find(userId, id))
+  }
+
+  /** Saves the user's version (a draft again). What was generated is kept from the first edit on. */
+  async update(userId: string, id: string, { content }: UpdateResumeInput): Promise<Resume> {
+    const row = await this.find(userId, id)
+    return this.change(userId, id, {
+      content,
+      finalizedAt: null,
+      ...(row.originalContent === null && {
+        originalContent: row.content as PrismaNamespace.InputJsonValue,
+      }),
+    })
+  }
+
+  /** Back to what was generated; the user's changes are lost. */
+  async restore(userId: string, id: string): Promise<Resume> {
+    const row = await this.find(userId, id)
+    if (row.originalContent === null) return toResume(row)
+    return this.change(userId, id, {
+      content: row.originalContent as PrismaNamespace.InputJsonValue,
+      originalContent: PrismaNamespace.DbNull,
+      finalizedAt: null,
+    })
+  }
+
+  /** What the user wrote that the profile doesn't have (nothing for a resume never edited). */
+  async check(userId: string, id: string): Promise<ResumeCheck> {
+    const [row, profile] = await Promise.all([this.find(userId, id), this.deps.profile.get(userId)])
+    if (row.originalContent === null) return { warnings: [] }
+    const warnings = checkEditedResume(
+      profile,
+      resumeContentSchema.parse(row.content),
+      resumeContentSchema.parse(row.originalContent),
+      { language: row.language, now: this.now() },
+    )
+    return { warnings }
+  }
+
+  async finalize(userId: string, id: string): Promise<Resume> {
+    const resume = await this.get(userId, id)
+    if (!resume.content.fullName) throw new ResumeWithoutNameError()
+    return this.change(userId, id, { finalizedAt: this.now() })
+  }
+
+  /** The finalized resume as a PDF. */
+  async pdf(userId: string, id: string): Promise<Buffer> {
+    const resume = await this.get(userId, id)
+    if (resume.finalizedAt === null) throw new ResumeNotFinalizedError()
+    const title = [resume.content.fullName, resume.jobTitle].filter(Boolean).join(' - ')
+    return renderResumePdf(resume.content, { language: resume.language, title })
+  }
+
+  private async find(userId: string, id: string): Promise<ResumeRow> {
     const row = await this.deps.prisma.resume.findFirst({ where: { id, userId } })
     if (!row) throw new NotFoundError('Resume')
-    return toResume(row)
+    return row
+  }
+
+  private async change(
+    userId: string,
+    id: string,
+    data: PrismaNamespace.ResumeUpdateManyMutationInput,
+  ): Promise<Resume> {
+    const { count } = await this.deps.prisma.resume.updateMany({
+      where: { id, userId },
+      data,
+    })
+    if (count === 0) throw new NotFoundError('Resume')
+    return this.get(userId, id)
   }
 
   async remove(userId: string, id: string): Promise<void> {

@@ -14,6 +14,26 @@ export class ApiError extends Error {
   }
 }
 
+type ApiInit = RequestInit & { accessToken?: string }
+
+const send = (path: string, accept: string, { accessToken, ...init }: ApiInit) =>
+  fetch(new URL(path, publicEnv.NEXT_PUBLIC_API_URL), {
+    ...init,
+    headers: {
+      Accept: accept,
+      ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+      ...init.headers,
+    },
+  })
+
+function errorFrom(status: number, body: unknown): ApiError {
+  const parsed = errorResponseSchema.safeParse(body)
+  if (!parsed.success)
+    return new ApiError(`Request failed with status ${status}`, status, 'UNKNOWN')
+  const { code, message, details } = parsed.data.error
+  return new ApiError(message, status, code, details)
+}
+
 /**
  * Calls the Rumo API and validates the response body against a shared contract schema,
  * so the UI never works with data that doesn't match the contract.
@@ -21,26 +41,19 @@ export class ApiError extends Error {
 export async function apiFetch<TSchema extends z.ZodType>(
   path: string,
   schema: TSchema,
-  { accessToken, ...init }: RequestInit & { accessToken?: string } = {},
+  init: ApiInit = {},
 ): Promise<z.infer<TSchema>> {
-  const response = await fetch(new URL(path, publicEnv.NEXT_PUBLIC_API_URL), {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
-      ...init.headers,
-    },
-  })
+  const response = await send(path, 'application/json', init)
   const body: unknown = await response.json().catch(() => null)
 
-  if (!response.ok) {
-    const parsed = errorResponseSchema.safeParse(body)
-    if (parsed.success) {
-      const { code, message, details } = parsed.data.error
-      throw new ApiError(message, response.status, code, details)
-    }
-    throw new ApiError(`Request failed with status ${response.status}`, response.status, 'UNKNOWN')
-  }
+  if (!response.ok) throw errorFrom(response.status, body)
 
   return schema.parse(body)
+}
+
+/** Downloads a file from the Rumo API. */
+export async function apiDownload(path: string, init: ApiInit = {}): Promise<Blob> {
+  const response = await send(path, '*/*', init)
+  if (!response.ok) throw errorFrom(response.status, await response.json().catch(() => null))
+  return response.blob()
 }

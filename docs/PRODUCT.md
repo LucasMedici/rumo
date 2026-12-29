@@ -22,7 +22,7 @@ mandar o mesmo currículo para todas. O Rumo junta isso em três partes:
 | Parte | Situação |
 |---|---|
 | **Vagas:** buscar em várias fontes, ver o que combina, acompanhar a candidatura | Pronta |
-| **Currículos:** um por vaga, a partir do Perfil | Gera e mostra. Não edita, não exporta PDF, não tem modelos |
+| **Currículos:** um por vaga, a partir do Perfil | Gera, edita, finaliza e baixa em PDF. Um padrão visual só |
 | **Entrevistas:** simulação | Não existe; aparece como "Em breve" no menu |
 
 ## O que nunca deve fazer
@@ -72,13 +72,18 @@ A skill `verify` (`.claude/skills/verify/`) percorre estes fluxos como um usuár
 9. **Gerar currículo.** Precisa de uma experiência no Perfil, chave da OpenAI e modelo escolhido em
    Configurações. **Cobra a conta OpenAI do usuário.** O resultado mostra o documento, o que foi
    descartado e o custo, se os preços foram informados.
-10. **Liberar espaço** (`/storage`). Mostra quanto será apagado e pede confirmação.
+10. **Editar, finalizar e baixar.** O currículo nasce rascunho. Editar muda só ele, não o Perfil; o texto da
+    IA fica guardado para "Voltar ao original". Finalizar confere o que a pessoa escreveu contra o Perfil e
+    **avisa, sem bloquear**. O PDF só libera depois de finalizar e não gasta IA. Editar um finalizado o
+    devolve para rascunho.
+11. **Liberar espaço** (`/storage`). Mostra quanto será apagado e pede confirmação.
 
 ## Regras que surpreendem
 
 - "Remover da lista" apaga status, anotações e histórico daquela vaga.
 - Editar uma busca refaz o filtro: vagas que não combinam mais saem de Descobrir.
 - Pausar uma busca esconde as vagas que só ela encontrou.
+- Edição de currículo não salva continua lá ao trocar de página, mas se perde ao recarregar (o navegador avisa).
 - Vaga sem senioridade ou modalidade informada **passa** no filtro.
 - Vaga publicada há mais de 30 dias não é gravada, salvo se vier do site de carreira da empresa.
 

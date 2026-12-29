@@ -19,8 +19,7 @@
   <a href="#what-it-does">What it does</a> ·
   <a href="#where-the-jobs-come-from">Sources</a> ·
   <a href="#run-it">Run it</a> ·
-  <a href="#code">Code</a> ·
-  <a href="docs/roadmap.md">Roadmap</a>
+  <a href="#code">Code</a>
 </p>
 
 <p align="center">
@@ -65,8 +64,6 @@ cost.
 Companies, dates, education, languages and certifications are copied from your profile. The AI doesn't write them.
 Rumo also checks the numbers, technologies and seniority in the text the AI wrote. The check can miss things, so read
 the resume before you send it.
-
-You can't edit the resume or download a PDF yet. That's next on the [roadmap](docs/roadmap.md).
 
 <!-- Image: a generated resume (docs/images/resume.webp) -->
 

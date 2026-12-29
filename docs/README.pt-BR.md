@@ -19,8 +19,7 @@
   <a href="#o-que-ele-faz">O que ele faz</a> ·
   <a href="#de-onde-vêm-as-vagas">Fontes</a> ·
   <a href="#como-rodar">Como rodar</a> ·
-  <a href="#código">Código</a> ·
-  <a href="roadmap.md">Roadmap</a>
+  <a href="#código">Código</a>
 </p>
 
 <p align="center">
@@ -66,8 +65,6 @@ mostra o custo.
 Empresas, datas, formação, idiomas e certificados são copiados do seu perfil. A IA não escreve essa parte. O Rumo
 também confere os números, as tecnologias e a senioridade no texto que a IA escreveu. A checagem pode deixar algo
 passar, então leia o currículo antes de enviar.
-
-Ainda não dá para editar o currículo nem baixar em PDF. É o próximo item do [roadmap](roadmap.md).
 
 <!-- Imagem: um currículo gerado (images/resume.webp) -->
 

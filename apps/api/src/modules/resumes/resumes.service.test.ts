@@ -92,6 +92,7 @@ function setup({ profileData = profile, output = answer as unknown } = {}) {
   const service = new ResumesService({
     prisma: db as unknown as Prisma,
     profile: { get: vi.fn(async () => profileData) },
+    users: { nameOf: vi.fn(async () => 'Nome da Conta') },
     jobs: { getForUser: vi.fn(async () => job) },
     ai: { generate } as unknown as Pick<AiConnectionsService, 'generate'>,
     now: () => NOW,
@@ -122,6 +123,14 @@ describe('ResumesService.generate', () => {
     expect(resume.content.fullName).toBe('Pessoa Teste')
     expect(resume.content.experiences[0]?.highlights).toEqual(['Built Node.js APIs'])
     expect(create.mock.calls[0]?.[0].data).toMatchObject({ userId: USER_ID, jobId: JOB_ID })
+  })
+
+  it('uses the account name when the profile has none', async () => {
+    const { service, generate } = setup({ profileData: { ...profile, fullName: null } })
+    const resume = await service.generate(USER_ID, { jobId: JOB_ID, language: 'pt' })
+    expect(resume.content.fullName).toBe('Nome da Conta')
+    // The name is put in by Rumo: it never goes to the AI.
+    expect(JSON.stringify(generate.mock.calls)).not.toContain('Nome da Conta')
   })
 
   it('needs at least one experience (and does not spend tokens without it)', async () => {

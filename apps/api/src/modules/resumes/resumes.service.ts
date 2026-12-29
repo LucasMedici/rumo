@@ -12,6 +12,7 @@ import type { Prisma } from '../../infra/prisma.js'
 import { NotFoundError } from '../../shared/errors.js'
 import { AiInvalidOutputError } from '../ai/ai.errors.js'
 import type { AiConnectionsService } from '../ai/ai-connections.service.js'
+import type { UsersService } from '../identity/users.service.js'
 import type { JobsService } from '../jobs/jobs.service.js'
 import type { ProfileService } from '../profile/profile.service.js'
 import { readList } from '../profile/profile.service.js'
@@ -27,6 +28,7 @@ import { ProfileIncompleteError, ResumeInProgressError } from './resumes.errors.
 type Deps = {
   prisma: Prisma
   profile: Pick<ProfileService, 'get'>
+  users: Pick<UsersService, 'nameOf'>
   jobs: Pick<JobsService, 'getForUser'>
   ai: Pick<AiConnectionsService, 'generate'>
   now?: () => Date
@@ -106,10 +108,13 @@ export class ResumesService {
   }
 
   private async generateVersion(userId: string, input: GenerateResumeInput): Promise<Resume> {
-    const [profile, job] = await Promise.all([
+    const [savedProfile, accountName, job] = await Promise.all([
       this.deps.profile.get(userId),
+      this.deps.users.nameOf(userId),
       this.deps.jobs.getForUser(userId, input.jobId),
     ])
+    // The Perfil screen shows the account's name until the user saves another one: same here.
+    const profile = { ...savedProfile, fullName: savedProfile.fullName ?? accountName }
     if (profile.experiences.length === 0) throw new ProfileIncompleteError()
 
     const now = this.now()

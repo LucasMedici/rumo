@@ -61,9 +61,14 @@ export function JobList() {
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <StatusChips counts={counts} total={total} value={status} onChange={setStatus} />
-      <ul className={cn('grid gap-3 transition-opacity', isPlaceholderData && 'opacity-60')}>
+      <ul
+        className={cn(
+          'grid grid-cols-1 gap-3 transition-opacity',
+          isPlaceholderData && 'opacity-60',
+        )}
+      >
         {jobs.map((job) => (
           <li key={job.id}>
             <JobCard job={job} />
@@ -108,7 +113,7 @@ function StatusChips({
     )
 
   return (
-    <fieldset className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <fieldset className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1">
       <legend className="sr-only">Filtrar por status</legend>
       <button
         type="button"

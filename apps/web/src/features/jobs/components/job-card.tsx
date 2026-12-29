@@ -22,7 +22,7 @@ export function JobCard({ job }: { job: JobSummary }) {
       href={`/jobs/${job.id}`}
       className="group block rounded-xl border bg-card p-4 transition-colors hover:border-foreground/20 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <h2 className="truncate font-medium group-hover:underline group-hover:underline-offset-4">
             {job.title}
@@ -32,7 +32,7 @@ export function JobCard({ job }: { job: JobSummary }) {
             <span className="truncate">{job.company.name}</span>
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <MatchBadge match={job.match} />
           {job.tracking ? (
             <span

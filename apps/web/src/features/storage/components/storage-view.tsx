@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api-client'
+import { useHydrated } from '@/lib/use-hydrated'
 import { useCleanup, useCleanupPreview, useStorage } from '../api'
 import {
   formatApproxCount,
@@ -30,6 +31,8 @@ import { UsageBar } from './usage-bar'
 
 export function StorageView() {
   const { data, isPending, isError, refetch } = useStorage()
+  // The sidebar meter loads the same data and may have it before this page hydrates.
+  const hydrated = useHydrated()
 
   return (
     <div className="grid gap-6">
@@ -40,7 +43,7 @@ export function StorageView() {
         </p>
       </div>
 
-      {isPending ? (
+      {isPending || !hydrated ? (
         <StorageSkeleton />
       ) : isError ? (
         <div className="rounded-xl border border-dashed p-8 text-center">
@@ -129,7 +132,7 @@ function JobsCard({ data }: { data: StorageSummary }) {
         <CardDescription>
           {total.toLocaleString('pt-BR')} vagas no banco ·{' '}
           {kept === 1 ? '1 está' : `${kept.toLocaleString('pt-BR')} estão`} em Minhas vagas e nunca{' '}
-          {kept === 1 ? 'é apagada' : 'são apagadas'} sozinhas.
+          {kept === 1 ? 'é apagada sozinha' : 'são apagadas sozinhas'}.
         </CardDescription>
       </CardHeader>
       {bySource.length > 0 ? (

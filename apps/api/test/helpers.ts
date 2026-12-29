@@ -106,6 +106,7 @@ export function buildTestApp({
       new ResumesService({
         prisma: fakePrisma,
         profile: new ProfileService(fakePrisma),
+        users: new UsersService(fakePrisma),
         jobs,
         ai,
       }),

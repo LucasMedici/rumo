@@ -5,6 +5,15 @@ import type { Prisma } from '../../infra/prisma.js'
 export class UsersService {
   constructor(private readonly prisma: Prisma) {}
 
+  /** The account's name, as the login provider gave it. */
+  async nameOf(userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true },
+    })
+    return user?.name ?? null
+  }
+
   /**
    * Ensures the authenticated user exists locally and keeps email in sync with the provider.
    * Profile fields (name, avatar) are only filled on creation, so later edits made in Rumo win.

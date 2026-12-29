@@ -54,6 +54,7 @@ export function createContainer(env: Env): Container {
     createJobicyAdapter(),
     createGithubIssuesAdapter({ token: env.GITHUB_TOKEN }),
   ])
+  const usersService = new UsersService(prisma)
   const profileService = new ProfileService(prisma)
   const jobsService = new JobsService(prisma, {
     homeCountryOf: (sourceKey) =>
@@ -89,7 +90,7 @@ export function createContainer(env: Env): Container {
     env,
     prisma,
     tokenVerifier: SupabaseTokenVerifier.forProject(env.SUPABASE_URL),
-    usersService: new UsersService(prisma),
+    usersService,
     jobsService,
     searchesService,
     searchRunsService: new SearchRunsService({
@@ -106,6 +107,7 @@ export function createContainer(env: Env): Container {
     resumesService: new ResumesService({
       prisma,
       profile: profileService,
+      users: usersService,
       jobs: jobsService,
       ai: aiConnectionsService,
     }),

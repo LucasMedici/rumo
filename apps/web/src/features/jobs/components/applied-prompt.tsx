@@ -29,7 +29,7 @@ export function useAppliedPrompt(job: JobDetail) {
   const alreadyApplied = Boolean(job.tracking && job.tracking.status !== 'saved')
 
   return {
-    asking: askingFor === job.id && !alreadyApplied,
+    asking: askingFor === job.id,
     /** Call when "Candidatar-se" is clicked: asks on the next return to this tab. */
     start() {
       if (alreadyApplied) return
@@ -51,9 +51,11 @@ export function useAppliedPrompt(job: JobDetail) {
 
 export function AppliedPrompt({ job, onDone }: { job: JobDetail; onDone: () => void }) {
   const update = useUpdateTracking(job.id)
-  const [saved, setSaved] = useState(false)
+  const status = job.tracking?.status ?? 'saved'
+  const answeredYes = update.variables?.status === 'applied'
 
-  if (saved) {
+  // The job itself says it was saved: true as soon as the answer reaches the screen.
+  if (answeredYes && status === 'applied') {
     return (
       <output className="fade-in flex animate-in items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
         <Check className="size-4 text-primary" aria-hidden="true" />
@@ -61,6 +63,9 @@ export function AppliedPrompt({ job, onDone }: { job: JobDetail; onDone: () => v
       </output>
     )
   }
+
+  // The status was changed somewhere else: nothing left to ask.
+  if (status !== 'saved') return null
 
   return (
     <div
@@ -76,7 +81,7 @@ export function AppliedPrompt({ job, onDone }: { job: JobDetail; onDone: () => v
         <Button
           size="sm"
           disabled={update.isPending}
-          onClick={() => update.mutate({ status: 'applied' }, { onSuccess: () => setSaved(true) })}
+          onClick={() => update.mutate({ status: 'applied' })}
         >
           <CircleCheck aria-hidden="true" />
           {update.isPending ? 'Salvando…' : 'Sim, candidatei'}

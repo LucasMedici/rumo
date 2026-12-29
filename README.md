@@ -1,147 +1,146 @@
-<div align="center">
+<h1 align="center">Rumo</h1>
 
-# Rumo
+<p align="center">
+  <b>Tech jobs from several sources, compared with your profile, in one place.</b><br>
+  Search, save the ones worth it, track your applications<br>
+  and generate a resume for each job.
+</p>
 
-### Your next job, on course.
+<p align="center">
+  <a href="https://github.com/LucasMedici/rumo/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/LucasMedici/rumo/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <a href="https://nodejs.org/"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-141718?style=flat-square&logo=nodedotjs&logoColor=white"></a>
+  <a href="https://www.typescriptlang.org/"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-141718?style=flat-square&logo=typescript&logoColor=white"></a>
+  <a href="https://nextjs.org/"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-141718?style=flat-square&logo=nextdotjs&logoColor=white"></a>
+  <a href="https://fastify.dev/"><img alt="Fastify" src="https://img.shields.io/badge/Fastify-141718?style=flat-square&logo=fastify&logoColor=white"></a>
+  <a href="https://supabase.com/"><img alt="Supabase" src="https://img.shields.io/badge/Supabase-141718?style=flat-square&logo=supabase&logoColor=white"></a>
+</p>
 
-**Find the right openings, prepare with purpose and land the job — all in one place.**
+<p align="center">
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#where-the-jobs-come-from">Sources</a> ·
+  <a href="#run-it">Run it</a> ·
+  <a href="#code">Code</a> ·
+  <a href="docs/roadmap.md">Roadmap</a>
+</p>
 
-[![Status](https://img.shields.io/badge/status-in%20development-orange?style=flat-square)](#roadmap)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
-[![Fastify](https://img.shields.io/badge/Fastify-000000?style=flat-square&logo=fastify&logoColor=white)](https://fastify.dev/)
-[![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
+<p align="center">
+  <b>English</b> · <a href="docs/README.pt-BR.md">Português (Brasil)</a>
+</p>
 
-[Overview](#overview) • [Features](#features) • [How it works](#how-it-works) • [Tech stack](#tech-stack) • [Roadmap](#roadmap) • [Getting started](#getting-started)
+<!-- Image: Discover, list and job side by side (docs/images/discover.webp) -->
 
-**English** | [Português](docs/README.pt-BR.md)
+## What it does
 
-</div>
+### Search once
 
-> [!NOTE]
-> Rumo is in early development. The first module being built is the **Job Finder**.
+Save the searches you care about: role, seniority, location and work mode. Click **Buscar vagas** and Rumo goes
+through every source you picked, showing the progress of each one. It only keeps jobs that match one of your searches.
 
-## Overview
+<!-- Image: search progress by source (docs/images/search.webp) -->
 
-Job hunting today means ten open tabs, the same search repeated across different sites, good openings buried under duplicate or suspicious listings — and, in the end, the same generic resume sent everywhere.
+### See why a job fits
 
-**Rumo** is a career hub that covers the whole journey:
+Each job gets a score from 0 to 100 against your profile. Technologies weigh the most, then seniority, role, location
+and work mode. Open the job to see where the points came from and which technologies you are missing.
 
-- **Discover** — openings from Brazil and abroad, from many sources, in one place, with no duplicates.
-- **Decide** — every opening gets a quality score and a profile-fit score, with the reasons spelled out.
-- **Prepare** — an ATS-friendly resume tailored to each opening, and voice mock interviews with AI *(coming soon)*.
+The posting itself gets badges: it's recent, it shows the salary, it comes straight from the company's site, it's more
+than 30 days old, it only hires in the US.
 
-## Features
+<!-- Image: score with its reasons (docs/images/match.webp) -->
 
-### Job Finder — *in development*
+### Keep track of applications
 
-- **Unified search** across national and international sources: company ATS boards (Greenhouse, Lever, Ashby), aggregators (Himalayas, Remotive, Jobicy and more), Hacker News and Brazilian developer communities on GitHub.
-- **Smart deduplication**: the same opening posted in several places shows up only once.
-- **Job Quality Score**: flags incomplete, stale or potentially fraudulent listings.
-- **Candidate Match Score**: shows how well an opening fits your skills, seniority, location and goals — and what's missing.
-- **Rich filters**: title, technologies, seniority, country, work mode, salary and custom criteria.
-- **Favorites and application tracking**, with the full history of every process.
+Rumo opens the job on its original site and you apply there. When you come back, it asks if you applied. From then on
+you have the status, your notes and the history in one place. Found a job somewhere else? Add it by hand.
 
-> [!TIP]
-> The two scores are independent on purpose: a great opening may not be right for you — and a perfect fit may be a dubious listing. Rumo shows you both.
+<!-- Image: My jobs with status, notes and history (docs/images/jobs.webp) -->
 
-### Resume Generator — *in development*
+### Generate a resume for the job
 
-ATS-optimized resumes tailored to each opening, built **from your real experience**. Rumo highlights what matters and uses the right keywords. It runs on your own AI key and shows the cost of each resume.
+Rumo picks what matters from your profile and writes the resume in the language of the posting. It uses your own API key
+from OpenAI, the only AI platform it supports for now,
+and the model you choose, so **OpenAI charges you for each resume**. Fill in the model's prices and Rumo shows the
+cost.
 
-Companies, dates, degrees, languages and certifications are copied from your profile, not written by the AI. Numbers, technologies and seniority the AI writes are checked against the profile, and what doesn't match goes back to your original text. The check doesn't catch everything: read the resume before sending it.
+Companies, dates, education, languages and certifications are copied from your profile. The AI doesn't write them.
+Rumo also checks the numbers, technologies and seniority in the text the AI wrote. The check can miss things, so read
+the resume before you send it.
 
-Still to come: editing the text, exporting to PDF and showing which requirements are covered.
+You can't edit the resume or download a PDF yet. That's next on the [roadmap](docs/roadmap.md).
 
-### Interview Simulator — *planned*
+<!-- Image: a generated resume (docs/images/resume.webp) -->
 
-Real-time voice mock interviews in Portuguese and English, based on the opening and on your resume. You get a report covering strengths, technical mistakes, knowledge gaps, communication, English pronunciation and vocabulary, plus a study plan.
+## "Does it apply for me?"
 
-## How it works
+No. You apply, on the company's site. It also doesn't search on its own: nothing runs until you click the button.
 
-```mermaid
-flowchart LR
-    A[Job sources] --> B[Adapters]
-    B --> C[Normalization]
-    C --> D[Deduplication]
-    D --> E[Quality Score]
-    E --> F[Match Score]
-    F --> G[Your job board]
-```
+## Where the jobs come from
 
-1. Each source has an **isolated adapter** that converts its data into a standard format.
-2. Openings are **normalized** (title, company, location, salary, skills) and **deduplicated** across sources.
-3. Each opening gets a **Quality Score**; each user gets a **Match Score** with a per-criterion breakdown.
-4. You filter, favorite and track your applications from the dashboard.
+| Source | What it brings |
+| --- | --- |
+| Company career sites | Jobs posted on Greenhouse, Lever and Ashby. Rumo finds the companies in Hacker News' "Who is hiring" threads |
+| [Himalayas](https://himalayas.app) | Remote jobs open to people in Brazil |
+| [Remotive](https://remotive.com) | International remote jobs |
+| [Jobicy](https://jobicy.com) | Remote jobs from the last week, open to Latin America |
+| GitHub | Brazilian community boards, such as [backend-br/vagas](https://github.com/backend-br/vagas) and [frontendbr/vagas](https://github.com/frontendbr/vagas) |
 
-> [!IMPORTANT]
-> Rumo only uses official APIs, public feeds and authorized integrations, respecting each provider's terms of use.
+Rumo only uses official APIs and public feeds. LinkedIn, Indeed, Glassdoor and Gupy are out because they don't allow
+scraping. If the same job is on two sources, it shows up twice.
 
-## Tech stack
+## Run it
 
-| Layer | Technologies |
-|---|---|
-| Frontend | Next.js, React, TypeScript, TanStack Query, Tailwind CSS |
-| Backend | Node.js, Fastify, TypeScript, Zod |
-| Data | PostgreSQL (Supabase), Prisma |
-| Auth | Supabase Auth — email and password, GitHub and Google |
-| Quality | Vitest, Biome, GitHub Actions |
+You need [Node.js 24](https://nodejs.org/), [pnpm](https://pnpm.io/) and a [Supabase](https://supabase.com/) project.
 
-A **modular monolith** in a pnpm monorepo, decoupled from the infrastructure provider and designed to grow into a SaaS.
+1. Get the code and create the two settings files:
 
-```
-rumo/
-├── apps/
-│   ├── web/          # Next.js
-│   └── api/          # Fastify
-└── packages/
-    ├── contracts/    # shared Zod schemas
-    └── config/       # shared base config
-```
+   ```bash
+   git clone https://github.com/LucasMedici/rumo.git
+   cd rumo
+   pnpm install
+   cp apps/api/.env.example apps/api/.env
+   cp apps/web/.env.example apps/web/.env.local
+   ```
 
-## Roadmap
+2. Fill them in with the data from your Supabase project:
 
-- [x] Monorepo foundation (pnpm, Biome, TypeScript)
-- [x] API and web skeletons with shared contracts
-- [x] Database (Supabase + Prisma), security baseline and CI
-- [x] Authentication (email and password, GitHub, Google) with API hardening
-- [x] Job model, manual import, job list and detail
-- [x] First job sources (Remotive, Brazilian GitHub job boards), saved searches and the Discover screen
-- [x] One-click search across sources, storage control and retention, Himalayas and company ATS boards (Greenhouse, Lever, Ashby)
-- [x] Search and filters
-- [ ] Cross-source deduplication
-- [x] Favorites and application tracking
-- [x] Professional profile and skills taxonomy
-- [x] Job Quality Score
-- [x] Candidate Match Score
-- [x] Resume Generator: a resume for each opening
-- [ ] Resume Generator: editing, PDF export and templates
-- [ ] Interview Simulator
+   | File | Variable | What goes there |
+   | --- | --- | --- |
+   | `apps/api/.env` | `DATABASE_URL` | Connect › Session pooler, with your database password |
+   | `apps/api/.env` | `SUPABASE_URL` | The project URL |
+   | `apps/api/.env` | `AI_KEYS_ENCRYPTION_KEY` | Only for resumes. Uncomment it and use the output of `openssl rand -base64 32` |
+   | `apps/web/.env.local` | `NEXT_PUBLIC_SUPABASE_URL` | The same project URL |
+   | `apps/web/.env.local` | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings › API Keys, the one that starts with `sb_publishable_` |
 
-## Getting started
+3. In Supabase, turn on **Enforce SSL** (Database › Settings) and leave only the `public` schema exposed in the
+   **Data API** (Project Settings › Data API). Never expose the `rumo` schema.
 
-**Prerequisites:** [Node.js 24 LTS](https://nodejs.org/), [pnpm](https://pnpm.io/) and a [Supabase](https://supabase.com/) project.
+4. Create the tables and start the app:
 
-```bash
-git clone https://github.com/LucasMedici/rumo.git
-cd rumo
-pnpm install
-cp apps/api/.env.example apps/api/.env      # set DATABASE_URL (Supabase → Connect → Session pooler)
-cp apps/web/.env.example apps/web/.env.local
-pnpm --filter @rumo/api db:migrate          # apply database migrations
-pnpm dev
-```
+   ```bash
+   pnpm --filter @rumo/api db:migrate
+   pnpm dev
+   ```
 
-- Web: http://localhost:3000
-- API: http://localhost:3333/health
+Open <http://localhost:3000> and create an account with email and password. The Google and GitHub buttons only work
+after you set up those providers in Supabase.
 
-> [!IMPORTANT]
-> In your Supabase project, enable **Enforce SSL** (Database → Settings) and keep the **Data API** exposing only the `public` schema (Project Settings → Data API) — never expose `rumo`. Don't disable it: PostgREST keeps running and logs an error every ~30s. The API connects with TLS verified against Supabase's root CA (`apps/api/certs/supabase-ca.crt`).
+### First steps
 
-Run the checks with `pnpm lint`, `pnpm typecheck` and `pnpm test`.
+The interface is in Portuguese, so these are the names you will see on the screen.
 
-<div align="center">
+1. Fill in **Perfil**. The score and the resumes come from it.
+2. Create a search in **Filtros de busca**.
+3. Click **Buscar vagas** and go through the results in **Descobrir**.
+4. To generate resumes, add your OpenAI key and choose a model in **Configurações**.
 
-**Rumo** — Your next job, on course.
+## Code
 
-</div>
+A pnpm monorepo, all in TypeScript.
+
+| Folder | What lives there |
+| --- | --- |
+| [`apps/web`](apps/web) | The interface: Next.js, React, Tailwind and TanStack Query |
+| [`apps/api`](apps/api) | The API: Fastify, Zod and Prisma. Each job source has its own adapter |
+| [`packages/contracts`](packages/contracts) | The Zod schemas that the web and the API share |
+
+Supabase provides Postgres and login. Before you send a change, run `pnpm lint`, `pnpm typecheck` and `pnpm test`.

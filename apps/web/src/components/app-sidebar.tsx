@@ -37,6 +37,7 @@ import {
 import { signOut } from '@/features/auth/actions'
 import { useMe } from '@/features/identity/use-me'
 import { StorageMeter } from '@/features/storage/components/storage-meter'
+import { HOME_ROUTE } from '@/lib/routes'
 
 const NAV = [
   { href: '/discover', label: 'Descobrir', icon: Telescope },
@@ -56,7 +57,7 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/jobs" />} tooltip="Rumo">
+            <SidebarMenuButton size="lg" render={<Link href={HOME_ROUTE} />} tooltip="Rumo">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                 <Compass aria-hidden="true" />
               </span>

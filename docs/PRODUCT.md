@@ -66,7 +66,8 @@ A skill `verify` (`.claude/skills/verify/`) percorre estes fluxos como um usuár
    Quem se candidata é a pessoa, no site da empresa. Por enquanto o Rumo **só redireciona**, não envia
    candidatura no lugar dela (decidido em 2026-12-28).
 7. **Acompanhar** (`/jobs`, "Minhas vagas"). Status (Salva, Candidatei, Em entrevista, Proposta, Não
-   avançou, Desisti), anotações com botão de salvar e histórico.
+   avançou, Desisti), anotações com botão de salvar e histórico. Anotação não salva fica como
+   rascunho da vaga até recarregar ou fechar a página, e o navegador avisa antes.
 8. **Importar vaga à mão** (`/jobs/new`). Sempre cria uma vaga nova. Só quem importou edita.
 9. **Gerar currículo.** Precisa de uma experiência no Perfil, chave da OpenAI e modelo escolhido em
    Configurações. **Cobra a conta OpenAI do usuário.** O resultado mostra o documento, o que foi
@@ -85,7 +86,6 @@ A skill `verify` (`.claude/skills/verify/`) percorre estes fluxos como um usuár
 
 - O README promete vagas "sem duplicatas" e "deduplicação inteligente". **Isso não existe**: foi adiado em
   2026-12-08.
-- O logo do menu leva a Minhas vagas, mas a página inicial depois do login é Descobrir.
 
 ## A confirmar
 

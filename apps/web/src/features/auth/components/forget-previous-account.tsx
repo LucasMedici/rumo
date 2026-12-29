@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { forceReload } from '@/lib/forced-reload'
 
 /**
  * Signing out (or an expired session) reaches the sign-in screens without a page load, so the
@@ -12,7 +13,7 @@ import { useEffect } from 'react'
 export function ForgetPreviousAccount() {
   const queryClient = useQueryClient()
   useEffect(() => {
-    if (queryClient.getQueryCache().getAll().length > 0) window.location.reload()
+    if (queryClient.getQueryCache().getAll().length > 0) forceReload()
   }, [queryClient])
   return null
 }

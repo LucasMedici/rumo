@@ -6,7 +6,7 @@ import {
   type JobDetail as JobDetailData,
 } from '@rumo/contracts'
 import { Check, ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { TextareaField } from '@/components/form/textarea-field'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useUpdateTracking } from '../api'
-import { draftAfterSave, type NotesDraft, notesChanged, notesText } from '../notes-draft'
+import { notesChanged, notesDrafts } from '../notes-draft'
 import {
   APPLICATION_STATUS_BADGE,
   APPLICATION_STATUS_LABELS,
@@ -132,12 +132,19 @@ function StatusMenu({
   )
 }
 
-/** Free notes, saved with a button (no surprise autosave while typing). */
+/**
+ * Free notes, saved with a button (no surprise autosave while typing). What wasn't saved stays as a
+ * draft of that job.
+ */
 function NotesField({ jobId, notes }: { jobId: string; notes: string | null }) {
   const update = useUpdateTracking(jobId)
-  const [draft, setDraft] = useState<NotesDraft>(null)
   const [saved, setSaved] = useState(false)
-  const text = notesText(draft, jobId, notes)
+  const draft = useSyncExternalStore(
+    notesDrafts.subscribe,
+    () => notesDrafts.get(jobId),
+    () => undefined,
+  )
+  const text = draft ?? notes ?? ''
   const changed = notesChanged(text, notes)
 
   return (
@@ -150,7 +157,7 @@ function NotesField({ jobId, notes }: { jobId: string; notes: string | null }) {
         placeholder="Ex.: falei com a recrutadora Ana; entrevista técnica dia 10, às 14h."
         value={text}
         onChange={(event) => {
-          setDraft({ jobId, text: event.target.value })
+          notesDrafts.set(jobId, event.target.value, notes)
           setSaved(false)
         }}
       />
@@ -163,16 +170,16 @@ function NotesField({ jobId, notes }: { jobId: string; notes: string | null }) {
             update.mutate(
               { notes: text.trim() || null },
               {
-                onSuccess: () => {
-                  setDraft((current) => draftAfterSave(current, jobId, text))
-                  setSaved(true)
-                },
+                onSuccess: () => setSaved(true),
               },
             )
           }
         >
           {update.isPending ? 'Salvando…' : 'Salvar anotações'}
         </Button>
+        {changed && !update.isPending ? (
+          <span className="text-muted-foreground text-xs">Ainda não salvo</span>
+        ) : null}
         {saved && !changed ? (
           <span className="flex items-center gap-1 text-muted-foreground text-xs">
             <Check className="size-3.5 text-primary" aria-hidden="true" />

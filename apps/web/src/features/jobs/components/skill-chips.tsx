@@ -7,10 +7,6 @@ type Props = {
   skills: string[]
   /** The user's level in each technology (from the profile): known ones stand out. */
   levels?: Map<string, SkillLevel>
-  /** Show only the first ones ("+3" for the rest). */
-  max?: number
-  size?: 'sm' | 'md'
-  className?: string
 }
 
 /** How each level looks: experience stands out in green; learning and wanting to learn are hints. */
@@ -20,24 +16,20 @@ const LEVEL_CLASS: Record<SkillLevel, string> = {
   want_to_learn: 'border-dotted text-foreground',
 }
 
-/** Technologies of a job as chips (cards and detail), marking what the user knows. */
-export function SkillChips({ skills, levels, max, size = 'sm', className }: Props) {
+/** Technologies of a job as chips (job detail only), marking what the user knows. */
+export function SkillChips({ skills, levels }: Props) {
   if (skills.length === 0) return null
-  const shown = max ? skills.slice(0, max) : skills
-  const rest = skills.length - shown.length
-  const text = size === 'sm' ? 'text-[11px] px-1.5 py-0.5' : 'text-xs px-2 py-1'
 
   return (
-    <ul className={cn('flex flex-wrap gap-1.5', className)} aria-label="Tecnologias">
-      {shown.map((skill) => {
+    <ul className="flex flex-wrap gap-1.5" aria-label="Tecnologias">
+      {skills.map((skill) => {
         const level = levels?.get(skill)
         return (
           <li
             key={skill}
             title={level ? SKILL_LEVEL_LABELS[level] : undefined}
             className={cn(
-              'flex items-center gap-1 rounded-md border leading-none',
-              text,
+              'flex items-center gap-1 rounded-md border px-2 py-1 text-xs leading-none',
               level ? LEVEL_CLASS[level] : 'text-muted-foreground',
             )}
           >
@@ -47,9 +39,6 @@ export function SkillChips({ skills, levels, max, size = 'sm', className }: Prop
           </li>
         )
       })}
-      {rest > 0 ? (
-        <li className={cn('text-muted-foreground leading-none', text)}>+{rest}</li>
-      ) : null}
     </ul>
   )
 }

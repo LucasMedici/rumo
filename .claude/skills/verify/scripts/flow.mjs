@@ -28,6 +28,7 @@ const PRIVATE_API = [
 const VALID_KEY = 'sk-proj-verify-valid-key-0001'
 const NODE_JOB = 'Senior Backend Engineer (Node.js)'
 const PYTHON_JOB = 'Backend Developer Python'
+const OTHER_JOB = 'Desenvolvedor Backend Node.js Pleno'
 
 export async function runFlow({ chromium, web, api, users, password, out, apiLog }) {
   const browser = await chromium.launch()
@@ -207,6 +208,10 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
     await visible(panel.getByText('You will build the APIs of our platform'))
     await visible(panel.getByRole('heading', { name: /^Compatibilidade/ }))
     await visible(panel.getByRole('link', { name: /Remotive/ }))
+    const skills = (scope) => shown(scope.getByRole('list', { name: 'Tecnologias' }))
+    await visible(skills(panel))
+    const cards = page.getByRole('list', { name: 'Vagas encontradas' })
+    assert.equal(await skills(cards).count(), 0, 'o cartão mostra as tecnologias')
     assert.equal(await page.evaluate('window.__xss'), undefined, 'script da vaga executou')
   })
   await step('o filtro por texto reduz a lista e fica na URL', async () => {
@@ -223,7 +228,7 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
     await page.getByRole('button', { name: /Ordenar por/ }).click()
     await page.getByRole('menuitemradio', { name: 'Mais compatíveis' }).click()
     await page.waitForURL(/ordem=compatibilidade/)
-    await page.keyboard.press('Escape')
+    await gone(page.getByRole('menu')) // closes by itself
     await visible(page.getByRole('list', { name: 'Vagas encontradas' }).locator('h2'))
     const titles = await page
       .getByRole('list', { name: 'Vagas encontradas' })
@@ -263,6 +268,23 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
     await button('Sim, candidatei').click()
     await visible(page.getByText('Marcada como “Candidatei”'))
     await page.screenshot({ path: join(out, 'tela-candidatei.png') })
+  })
+  await step('anotação não salva continua lá ao trocar de vaga, e o navegador avisa', async () => {
+    const notes = shown(page.getByLabel('Anotações'))
+    await notes.fill('Rascunho de teste')
+    await visible(page.getByText('Ainda não salvo'))
+    await item(OTHER_JOB).click()
+    await gone(page.getByLabel('Anotações'))
+    await item(NODE_JOB).click()
+    await notes.waitFor()
+    assert.equal(await notes.inputValue(), 'Rascunho de teste')
+    await page.screenshot({ path: join(out, 'tela-rascunho.png') })
+    const question = page.waitForEvent('dialog')
+    page.evaluate(() => window.location.reload()).catch(() => undefined)
+    const dialog = await question
+    assert.equal(dialog.type(), 'beforeunload')
+    await dialog.dismiss()
+    assert.equal(await notes.inputValue(), 'Rascunho de teste')
   })
   await step('a anotação continua lá depois de recarregar', async () => {
     await page.getByLabel('Anotações').fill('Entrevista de teste na quinta')
@@ -376,6 +398,24 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
       await page.screenshot({ path: join(out, `tela${path.replaceAll('/', '-')}.png`) })
     }
   })
+  await step('o logo leva a Descobrir, no computador e no celular', async () => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/jobs')
+      await shown(page.getByRole('link', { name: 'Rumo', exact: true }))
+        .first()
+        .click()
+      await page.waitForURL('**/discover')
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+  await step('escolher o status fecha o menu', async () => {
+    await page.goto(jobPath)
+    await page.getByRole('button', { name: /Status da candidatura/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Em entrevista' }).click()
+    await gone(page.getByRole('menu'))
+    await visible(page.getByText('Em entrevista', { exact: true }))
+  })
   await step('"Liberar espaço" pede confirmação', async () => {
     await page.goto('/storage')
     await button('Liberar espaço agora').click()
@@ -420,6 +460,7 @@ export async function runFlow({ chromium, web, api, users, password, out, apiLog
   await step('experiência do Perfil', async () => {
     await page.goto('/profile')
     await page.getByRole('button', { name: /^Editar Desenvolvedora Backend/ }).click()
+    await visible(page.getByRole('dialog').getByRole('button', { name: 'Fechar' }))
     await confirmDelete('Excluir experiência', 'Excluir')
     await gone(page.getByRole('dialog'))
     await gone(page.getByText('Criei APIs de pagamento em Node.js'))

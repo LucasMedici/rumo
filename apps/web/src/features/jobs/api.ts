@@ -21,6 +21,7 @@ import {
 } from '@tanstack/react-query'
 import { z } from 'zod'
 import { authedApiFetch } from '@/lib/authed-api'
+import { notesDrafts } from './notes-draft'
 
 const PAGE_SIZE = 20
 
@@ -59,8 +60,10 @@ export function useUpdateTracking(id: string) {
   return useMutation({
     mutationFn: (input: UpdateTrackingInput) =>
       authedApiFetch(`/jobs/${id}/tracking`, jobDetailSchema, json('PATCH', input)),
-    onSuccess: (job) => {
+    onSuccess: (job, input) => {
       queryClient.setQueryData(jobKeys.detail(job.id), job)
+      // Here, not in the field: it may be gone (another job was opened) when the answer arrives.
+      if (input.notes !== undefined) notesDrafts.saved(job.id, input.notes ?? '')
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: jobKeys.list() }),
         queryClient.invalidateQueries({ queryKey: ['discover'] }),
@@ -194,11 +197,13 @@ export function useRemoveJob(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => authedApiFetch(`/jobs/${id}`, z.null(), { method: 'DELETE' }),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      notesDrafts.discard(id) // the notes went with the job
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: jobKeys.detail(id) }),
         queryClient.invalidateQueries({ queryKey: jobKeys.list() }),
         queryClient.invalidateQueries({ queryKey: ['discover'] }),
-      ]),
+      ])
+    },
   })
 }

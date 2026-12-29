@@ -3,6 +3,7 @@
 import type { z } from 'zod'
 import { createAccountGuard } from './account-guard'
 import { ApiError, apiFetch } from './api-client'
+import { forceReload } from './forced-reload'
 import { createSupabaseBrowserClient } from './supabase/client'
 
 const accountGuard = createAccountGuard()
@@ -19,7 +20,7 @@ export async function authedApiFetch<TSchema extends z.ZodType>(
   if (!data.session || !accessToken) throw new ApiError('Not signed in', 401, 'UNAUTHORIZED')
   if (!accountGuard.accepts(data.session.user.id)) {
     // Nothing is sent: what is on screen belongs to the previous account.
-    window.location.reload()
+    forceReload()
     throw new ApiError('The signed-in account changed', 401, 'ACCOUNT_CHANGED')
   }
 

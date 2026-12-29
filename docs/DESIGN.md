@@ -83,7 +83,7 @@ São shadcn sobre **Base UI**, não Radix. Para um link com cara de botão:
 | `Card` | Bloco de conteúdo ou formulário. `size="sm"` em coluna lateral |
 | `Dialog` | Formulário sem sair da tela |
 | `AlertDialog` | Confirmar algo que apaga dados, dizendo o que será perdido. **Nunca** um segundo clique no mesmo botão. Para um botão de apagar novo, use `ConfirmDelete` (`components/confirm-delete.tsx`) |
-| `DropdownMenu` | Escolher entre opções fora de formulário (status, ordem, filtros) |
+| `DropdownMenu` | Escolher entre opções fora de formulário (status, ordem, filtros). Escolha única fecha ao escolher; múltipla continua aberta |
 | `Alert` | Mensagem dentro de cartão. Em formulário, use `FormMessage` |
 | `Switch` | Liga e desliga na hora, sem botão de salvar |
 | `Skeleton` | Carregamento, no formato do conteúdo |
@@ -108,7 +108,7 @@ que já ligam tudo para leitor de tela.
 |---|---|
 | `MatchBadge` | Alta em limão, média com borda, baixa com borda tracejada |
 | `QualityBadges` | Até 3 selos, avisos primeiro. Nunca um número |
-| `SkillChips` | Mostra o que a pessoa já sabe, está aprendendo ou quer aprender |
+| `SkillChips` | Só no detalhe da vaga, nunca no cartão. Mostra o que a pessoa já sabe, está aprendendo ou quer aprender |
 | `DiscoverItem`, `JobCard` | Cartão de vaga em Descobrir e em Minhas vagas |
 | `JobDetail` | O mesmo componente no painel de Descobrir e na página da vaga |
 | `TrackingPanel` | Status, anotações e histórico |
@@ -131,8 +131,6 @@ que já ligam tudo para leitor de tela.
 ## Inconsistências atuais
 
 - O seletor de modelo de IA é um `<select>` próprio, não o `SelectField`.
-- O botão de fechar do `Dialog` diz "Close" para leitor de tela, em inglês.
-- Menus de escolha única (status, ordem) continuam abertos depois da escolha.
 
 ## A confirmar
 

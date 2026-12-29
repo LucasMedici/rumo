@@ -1,20 +1,57 @@
-// "Descobrir" switches jobs in a side panel that stays mounted, so what the user is typing is tied
-// to the job it was typed on: a draft for job A never shows up (or gets saved) on job B.
+import { isForcedReload } from '@/lib/forced-reload'
 
-/** What the user typed and didn't save yet, and on which job; null when nothing was typed. */
-export type NotesDraft = { jobId: string; text: string } | null
+// Notes typed and not saved yet, per job. In memory, outside the components: switching jobs, or
+// leaving the page and coming back, finds the text as it was left. Reloading loses it, so the
+// browser asks first while something is unsaved.
 
-/** The text in the field: the draft when it was typed on this job; otherwise the saved notes. */
-export function notesText(draft: NotesDraft, jobId: string, saved: string | null): string {
-  return draft?.jobId === jobId ? draft.text : (saved ?? '')
-}
+/** What the user typed on a job; `unsaved` when it differs from the saved notes. */
+type NotesDraft = { text: string; unsaved: boolean }
 
 /** Whether there is something to save. */
 export function notesChanged(text: string, saved: string | null): boolean {
   return text.trim() !== (saved ?? '')
 }
 
-/** After saving `sent` on a job: that draft is done, unless the user kept typing meanwhile. */
-export function draftAfterSave(draft: NotesDraft, jobId: string, sent: string): NotesDraft {
-  return draft?.jobId === jobId && draft.text === sent ? null : draft
+export function createNotesDrafts() {
+  const drafts = new Map<string, NotesDraft>()
+  const listeners = new Set<() => void>()
+  const notify = () => {
+    for (const listener of listeners) listener()
+  }
+
+  return {
+    /** The draft of this job, or undefined when nothing was typed on it. */
+    get: (jobId: string) => drafts.get(jobId)?.text,
+    set(jobId: string, text: string, saved: string | null) {
+      drafts.set(jobId, { text, unsaved: notesChanged(text, saved) })
+      notify()
+    },
+    /** After saving `sent` (already trimmed): done, unless the user kept typing meanwhile. */
+    saved(jobId: string, sent: string) {
+      const draft = drafts.get(jobId)
+      if (!draft) return
+      if (!notesChanged(draft.text, sent)) drafts.delete(jobId)
+      else drafts.set(jobId, { ...draft, unsaved: true })
+      notify()
+    },
+    discard(jobId: string) {
+      if (drafts.delete(jobId)) notify()
+    },
+    hasUnsaved: () => [...drafts.values()].some((draft) => draft.unsaved),
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+/** This tab's drafts. */
+export const notesDrafts = createNotesDrafts()
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', (event) => {
+    if (notesDrafts.hasUnsaved() && !isForcedReload()) event.preventDefault()
+  })
 }

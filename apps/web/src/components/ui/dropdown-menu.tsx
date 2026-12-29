@@ -188,12 +188,14 @@ function DropdownMenuRadioItem({
   className,
   children,
   inset,
+  closeOnClick = true,
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean
 }) {
   return (
     <MenuPrimitive.RadioItem
+      closeOnClick={closeOnClick}
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(

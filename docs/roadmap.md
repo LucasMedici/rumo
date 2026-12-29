@@ -13,13 +13,12 @@ possibilidade, não meta.
 
 ## 1. Agora: ajustes pequenos
 
-- [ ] **Tirar as tecnologias do cartão da vaga** em Descobrir e Minhas vagas (`discover-item.tsx`, `job-card.tsx`).
-  A lista está poluída. Elas continuam no detalhe da vaga.
-- [ ] **Não perder a anotação ao trocar de vaga** (`tracking-panel.tsx`). Hoje o texto não salvo some sem aviso.
-- [ ] **Fechar o menu depois de escolher** status ou ordem.
-- [ ] **Logo do menu leva a Descobrir**, a página inicial, e não a Minhas vagas.
-- [ ] **Textos errados:** os dois READMEs prometem vagas sem duplicatas, o que não existe; o botão de fechar das
-  janelas diz "Close" para leitor de tela.
+- [ ] **Refazer o README**, em inglês e português (pedido de 2026-12-29). O atual tem cara de texto feito por IA.
+  1. Perguntar ao usuário quais repositórios ele quer usar de base.
+  2. Procurar outros bons exemplos e mostrar o que cada um tem de útil.
+  3. Fechar juntos a estrutura e o tom, e só então escrever.
+
+  Corrigir também a promessa de vagas sem duplicatas, que não existe.
 
 ## 2. Próxima entrega: currículo pronto para enviar
 
@@ -123,5 +122,6 @@ Os números são os das etapas citadas nas pesquisas.
 | — | Currículo gerado por vaga, com checagem contra invenções | 2026-12-22 |
 | — | Consumo de logs do Supabase resolvido | 2026-12-23 |
 | — | Skill `verify`, documentos do projeto e janela única para apagar | 2026-12-29 |
+| — | Ajustes: cartão sem tecnologias, rascunho de anotação, menus, logo e botão "Fechar" | 2026-12-29 |
 
 A etapa 6 (juntar vagas repetidas) foi adiada; ver [Limites conhecidos](#limites-conhecidos).

@@ -187,7 +187,7 @@ function JobSkills({ jobId, skills }: { jobId: string; skills: string[] }) {
           </Link>
         )}
       </div>
-      <SkillChips skills={skills} levels={levels} size="md" />
+      <SkillChips skills={skills} levels={levels} />
     </section>
   )
 }

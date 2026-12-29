@@ -82,11 +82,6 @@ A skill `verify` (`.claude/skills/verify/`) percorre estes fluxos como um usuár
 - Vaga sem senioridade ou modalidade informada **passa** no filtro.
 - Vaga publicada há mais de 30 dias não é gravada, salvo se vier do site de carreira da empresa.
 
-## Onde os textos divergem do código
-
-- O README promete vagas "sem duplicatas" e "deduplicação inteligente". **Isso não existe**: foi adiado em
-  2026-12-08.
-
 ## A confirmar
 
 - Como o SaaS vai cobrar? Nada no código indica.

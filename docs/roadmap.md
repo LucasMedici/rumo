@@ -13,12 +13,7 @@ possibilidade, não meta.
 
 ## 1. Agora: ajustes pequenos
 
-- [ ] **Refazer o README**, em inglês e português (pedido de 2026-12-29). O atual tem cara de texto feito por IA.
-  1. Perguntar ao usuário quais repositórios ele quer usar de base.
-  2. Procurar outros bons exemplos e mostrar o que cada um tem de útil.
-  3. Fechar juntos a estrutura e o tom, e só então escrever.
-
-  Corrigir também a promessa de vagas sem duplicatas, que não existe.
+Nada pendente.
 
 ## 2. Próxima entrega: currículo pronto para enviar
 
@@ -123,5 +118,6 @@ Os números são os das etapas citadas nas pesquisas.
 | — | Consumo de logs do Supabase resolvido | 2026-12-23 |
 | — | Skill `verify`, documentos do projeto e janela única para apagar | 2026-12-29 |
 | — | Ajustes: cartão sem tecnologias, rascunho de anotação, menus, logo e botão "Fechar" | 2026-12-29 |
+| — | README refeito, em inglês e português, só com o que existe | 2026-12-29 |
 
 A etapa 6 (juntar vagas repetidas) foi adiada; ver [Limites conhecidos](#limites-conhecidos).

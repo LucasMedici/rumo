@@ -26,7 +26,8 @@ describe('secret box', () => {
     const sealed = box.seal(SECRET, 'ctx')
     expect(() => createSecretBox(randomBytes(32)).open(sealed, 'ctx')).toThrow(SecretBoxError)
     const [version, iv, tag, data = ''] = sealed.split('.')
-    const flipped = `${data.slice(0, -2)}${data.endsWith('A') ? 'B' : 'A'}${data.slice(-1)}`
+    // Looks at the letter it replaces, so the text always changes.
+    const flipped = `${data.startsWith('A') ? 'B' : 'A'}${data.slice(1)}`
     expect(() => box.open([version, iv, tag, flipped].join('.'), 'ctx')).toThrow(SecretBoxError)
     expect(() => box.open('v0.a.b.c', 'ctx')).toThrow(SecretBoxError)
   })

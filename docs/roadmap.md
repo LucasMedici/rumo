@@ -4,8 +4,7 @@
 > histórico das conversas: quem for continuar (você ou uma sessão nova do Claude Code) deve ler este
 > arquivo, o [`docs/backlog.md`](backlog.md) e as pesquisas em [`docs/research/`](research/).
 >
-> **Atenção:** o `CLAUDE.md` (regras completas do projeto) está no `.gitignore` e só existe na máquina
-> principal. Se ele não estiver disponível, as regras essenciais estão resumidas abaixo.
+> As regras do projeto estão no [`CLAUDE.md`](../CLAUDE.md) e em `.claude/rules/`, versionados desde 2026-12-29.
 
 ## Como pedir para o Claude Code continuar
 

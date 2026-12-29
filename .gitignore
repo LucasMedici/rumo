@@ -1,7 +1,9 @@
 # Claude Code
-CLAUDE.md
 CLAUDE.local.md
 .claude/settings.local.json
+
+# Open security risks: this repository is public
+docs/SECURITY.md
 
 # Dependencies
 node_modules/

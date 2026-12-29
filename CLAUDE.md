@@ -12,8 +12,8 @@ Leia o documento da área **antes** de alterar produto, tela ou segurança:
 - **Login, dados, rota, banco, chave ou integração:** `docs/SECURITY.md` (não versionado; se não existir na
   máquina, avise)
 
-Onde o projeto está e o que vem depois: `docs/roadmap.md` e `docs/backlog.md`. O que surgir "para depois" vai
-para o backlog, com o porquê, e não só para a conversa.
+O que fazer, em ordem, e o que já foi decidido: `docs/roadmap.md`. O que surgir "para depois" vai para lá, com o
+porquê, e não só para a conversa. Ao terminar uma entrega, atualize a lista.
 
 ## Antes de dizer que terminou
 

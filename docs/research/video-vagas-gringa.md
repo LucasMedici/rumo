@@ -42,7 +42,7 @@
 | Buscar direto no Ashby, Greenhouse e Lever | ✅ Fonte `company-boards` (Ashby com `includeCompensation=true`) |
 | Nomes dos cargos de FDE e AI Engineer | ✅ Quase todos nas buscas prontas 7 e 9 (`termos-de-vagas.md`) |
 | Descobrir empresas | 🟡 Só o "Who is hiring" do HN. O Google proíbe consultas automáticas |
-| Lista própria de empresas-alvo | 🟡 "Colar link da empresa" no backlog |
+| Lista própria de empresas-alvo | 🟡 "Acompanhar empresas" no [roadmap](../roadmap.md) |
 | Remoto que aceita o Brasil | ✅ Etapa 9 (2026-12-08): a descrição é lida (`hiring-region.ts`); selo "Aceita LATAM/Brasil", "Contrata via Deel"; vaga só para os EUA não é gravada |
 | Salário, data e origem ATS como sinais de qualidade | ✅ Selos do Quality Score (etapa 9, 2026-12-08) |
 | Agente que busca todo dia e avisa | ❌ Backlog (busca automática), por decisão do usuário |

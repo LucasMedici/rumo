@@ -9,7 +9,7 @@ const COMPACTED_TABLES = ['raw_job_postings', 'search_jobs', 'job_listings', 'jo
 
 /**
  * Database usage against the plan limit, and the manual "free up space" action.
- * Global numbers (whole database): fine while Rumo has a single user — see docs/backlog.md.
+ * Global numbers (whole database): fine while Rumo has a single user — see docs/roadmap.md.
  */
 export class StorageService {
   constructor(

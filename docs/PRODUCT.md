@@ -2,7 +2,7 @@
 
 > O que o Rumo é, para quem, o que nunca deve fazer e os fluxos que não podem quebrar.
 > Tirado do código e dos documentos em 2026-12-28. O que o código não responde está em
-> [A confirmar](#a-confirmar). Pendências ficam no [backlog](backlog.md), não aqui.
+> [A confirmar](#a-confirmar). Pendências ficam no [roadmap](roadmap.md), não aqui.
 
 ## Para quem é
 

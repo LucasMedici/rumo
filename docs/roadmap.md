@@ -13,7 +13,8 @@ possibilidade, não meta.
 
 ## 1. Agora: ajustes pequenos
 
-Nada pendente.
+- [ ] **Colocar as cinco telas no README**, em inglês e português, quando o app estabilizar: as telas ainda estão
+  mudando. Usar dados fictícios. Os lugares e os nomes dos arquivos já estão marcados em comentários no README.
 
 ## 2. Próxima entrega: currículo pronto para enviar
 
